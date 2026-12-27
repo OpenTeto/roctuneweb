@@ -97,10 +97,8 @@ type StorageShim = {
 
 const memoryStore = new Map<string, string>();
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
-let persistScheduled = false;
 
 function schedulePersist(): void {
-  persistScheduled = true;
   if (persistTimer) clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     persistTimer = null;
