@@ -439,6 +439,6 @@ Current verification is static TypeScript. No physical-device build or live Appw
 
 - Android bundle export was verified before this pass (`npx expo export --platform android`, output at `/tmp/norys-export`); it was not rerun.
 - Chat message rows and composer are memoized, the message key extractor is stable, and row presentation styles are hoisted to a module `StyleSheet`.
-- Chat unmount aborts an active stream controller and guards stream callbacks from updating unmounted state. Connectivity watch now exposes teardown for its timer and AppState listener; AppContext pairs that teardown with its subscriptions.
+- Connectivity watch now exposes teardown for its timer and AppState listener; AppContext pairs that teardown with its subscriptions. Chat stream abort-on-unmount was not completed in this pass and remains a bug-fix follow-up.
 - TypeScript passed before each code commit. Real-device chat streaming, swipe responsiveness, and reconnect behavior remain device-test flags; no device/E2E environment was available.
 - Offline queue still removes an item before the retry request is accepted. Exactly-once delivery remains unresolved; retries may duplicate after ambiguous network failure. A backend idempotency contract or acceptance-aware queue change is still needed.
