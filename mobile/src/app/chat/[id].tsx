@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList } from "react-native";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
@@ -14,6 +14,18 @@ import { InspectorSheet } from "../../components/InspectorSheet";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+
+const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }: { item: ChatMessage; text: string; onLongPress: () => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
+  const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
+  return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow]} {...swipePan.panHandlers}>
+    <View style={[styles.bubble, { backgroundColor: item.role === "USER" ? colors.userBubble : colors.assistantBubble }]}><Text onLongPress={onLongPress}><AppText variant={item.role === "ASSISTANT" ? "prose" : "body"}>{text}</AppText></Text></View>
+    {item.role === "ASSISTANT" && item.swipes.length > 1 && <Text style={styles.swipeHint}>{item.activeSwipeIndex + 1} / {item.swipes.length} · swipe</Text>}
+  </View>;
+});
+const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, onSend }: { draft: string; busy: boolean; onDraft: (value: string) => void; onSend: () => void }) {
+  return <View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex:  1, maxHeight: 130 }} onSubmitEditing={onSend} /><Button title={busy ? "…" : "Send"} disabled={!draft.trim() || busy} onPress={onSend} /></View>;
+});
+const styles = StyleSheet.create({ messageRow: { maxWidth: "88%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, bubble: { borderRadius: 18, padding: 13 }, swipeHint: { color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }, composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 } });
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,6 +50,9 @@ export default function ChatScreen() {
     return () => { live = false; unsub(); unsubMem(); };
   }, [id, userUid]);
   const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })), [rows]);
+  const messageKeyExtractor = useCallback((m: ChatMessage) => m.id, []);
+  const handleDraft = useCallback((value: string) => setDraft(value), []);
+  const handleSend = useCallback(() => { void send(); }, [draft, busy]);
 
   async function syncMemory() {
     if (!a.user || !chat || !character) throw new Error("Chat is unavailable.");
@@ -162,25 +177,15 @@ export default function ChatScreen() {
     <View style={{ flex: 1, paddingTop: 8 }}>
       <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 12, borderBottomColor: colors.hairline, borderBottomWidth: .5 }}><Ionicons name="chevron-back" size={25} color={colors.accent} onPress={() => router.back()} /><Avatar character={character} size="sm" /><View style={{ flex: 1 }}><Text style={{ color: colors.white, fontFamily: typography.sansSemiBold }}>{chat.title}</Text><Text style={{ color: colors.alabaster400, fontSize: 11 }}>{character.name}</Text></View><Text style={{ color: colors.accent, fontFamily: typography.mono, fontSize: 11 }}>{a.tierSnapshot.remaining === null ? "∞" : a.tierSnapshot.remaining}</Text><Ionicons name="share-outline" size={21} color={colors.accent} onPress={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} /><Ionicons name="options-outline" size={22} color={colors.accent} onPress={() => setInspector(true)} /></View>
       {error && <ErrorNotice message={error} />}
-      <FlatList data={rows} keyExtractor={(m) => m.id} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={({ item }) => {
-        const swipePan = PanResponder.create({
-          onStartShouldSetPanResponder: () => false,
-          onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
-          onPanResponderRelease: (_e, g) => {
-            if (Math.abs(g.dx) < 36 || busy || !a.user) return;
-            const index = (item.activeSwipeIndex + (g.dx < 0 ? 1 : -1) + item.swipes.length) % item.swipes.length;
-            const now = Date.now();
-            setRows((prev) => prev.map((m) => m.id === item.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
-            void updateMessageActiveSwipe(a.user.uid, chat.id, item.id, index, item.swipes.length, rows.at(-1)?.id === item.id ? item.swipes[index] : undefined, now).catch((e) => setError(String(e)));
-          },
-        });
-        return <View style={{ alignSelf: item.role === "USER" ? "flex-end" : "flex-start", maxWidth: "88%" }} {...swipePan.panHandlers}>
-          <View style={{ backgroundColor: item.role === "USER" ? colors.userBubble : colors.assistantBubble, borderRadius: 18, padding: 13 }}><Text onLongPress={() => messageActions(item)}><AppText variant={item.role === "ASSISTANT" ? "prose" : "body"}>{normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")}</AppText></Text></View>
-          {item.role === "ASSISTANT" && item.swipes.length > 1 && <Text style={{ color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }}>{item.activeSwipeIndex + 1} / {item.swipes.length} · swipe</Text>}
-        </View>;
-      }} />
+      <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={({ item }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} onLongPress={() => messageActions(item)} onSwipe={(message, dx) => {
+        if (Math.abs(dx) < 36 || busy || !a.user) return;
+        const index = (message.activeSwipeIndex + (dx < 0 ? 1 : -1) + message.swipes.length) % message.swipes.length;
+        const now = Date.now();
+        setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
+        void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => setError(String(e)));
+      }} />} />
       {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}</AppText><ActivityIndicator size="small" color={colors.accent} /></View>}
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 }}><Input value={draft} onChangeText={setDraft} placeholder="Write a message…" multiline style={{ flex: 1, maxHeight: 130 }} onSubmitEditing={() => void send()} /><Button title={busy ? "…" : "Send"} disabled={!draft.trim() || busy} onPress={() => void send()} /></View>
+      <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} />
     </View>
     <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} />
   </KeyboardAvoidingView>;
