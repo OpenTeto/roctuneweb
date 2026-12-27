@@ -20,10 +20,11 @@ export function InspectorSheet({ visible, onClose, chat, character, messages, on
   const [note, setNote] = useState(chat.authorsNote);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"memory" | "character" | "style">("memory");
+  const userUid = app.user?.uid;
   useEffect(() => {
-    if (!visible || !app.user) return;
-    return subscribeChatMemories(app.user.uid, chat.id, setMemories, (e) => Alert.alert("Memory", e.message));
-  }, [visible, app.user?.uid, chat.id]);
+    if (!visible || !userUid) return;
+    return subscribeChatMemories(userUid, chat.id, setMemories, (e) => Alert.alert("Memory", e.message));
+  }, [visible, userUid, chat.id]);
   useEffect(() => { setSummary(chat.memorySummary); setNote(chat.authorsNote); }, [chat.id, chat.memorySummary, chat.authorsNote]);
   const filtered = useMemo(() => memories.filter((m) => m.text.toLowerCase().includes(search.toLowerCase())), [memories, search]);
   const updateOverride = async (patch: Parameters<typeof updateChatOverrides>[2]) => {

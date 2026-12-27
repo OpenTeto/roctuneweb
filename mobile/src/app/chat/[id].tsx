@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Text, View, FlatList } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,14 +27,16 @@ export default function ChatScreen() {
   const [busy, setBusy] = useState(false);
   const [inspector, setInspector] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const userUid = a.user?.uid;
+  const chatId = chat?.id;
   useEffect(() => {
-    if (!id || !a.user) return;
+    if (!id || !userUid) return;
     let live = true;
-    void fetchMessagePage(a.user.uid, id, { limit: 100 }).then((p) => live && setRows(p.messages)).catch((e) => setError(String(e)));
-    const unsub = subscribeMessages(a.user.uid, id, setRows, (e) => setError(e.message));
-    const unsubMem = subscribeChatMemories(a.user.uid, id, setMemories, (e) => setError(e.message));
+    void fetchMessagePage(userUid, id, { limit: 100 }).then((p) => live && setRows(p.messages)).catch((e) => setError(String(e)));
+    const unsub = subscribeMessages(userUid, id, setRows, (e) => setError(e.message));
+    const unsubMem = subscribeChatMemories(userUid, id, setMemories, (e) => setError(e.message));
     return () => { live = false; unsub(); unsubMem(); };
-  }, [id, a.user?.uid]);
+  }, [id, userUid]);
   const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })), [rows]);
 
   async function syncMemory() {
@@ -85,20 +87,22 @@ export default function ChatScreen() {
     finally { setBusy(false); }
   }
   async function send() { const text = draft.trim(); if (!text || busy) return; setDraft(""); await sendMessage(text); }
+  const sendMessageRef = useRef(sendMessage);
+  sendMessageRef.current = sendMessage;
   useEffect(() => {
-    if (!a.online || !a.user || !chat || busy) return;
+    if (!a.online || !userUid || !chatId || busy) return;
     let cancelled = false;
-    const key = `norys.outgoing.${a.user.uid}`;
+    const key = `norys.outgoing.${userUid}`;
     void (async () => {
       const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as Array<{ chatId: string; text: string }>;
-      const index = queued.findIndex((item) => item.chatId === chat.id);
+      const index = queued.findIndex((item) => item.chatId === chatId);
       if (cancelled || index < 0) return;
       const [item] = queued.splice(index, 1);
       await AsyncStorage.setItem(key, JSON.stringify(queued));
-      await sendMessage(item.text, true);
+      await sendMessageRef.current(item.text, true);
     })().catch((e) => setError(`Queued retry failed: ${String(e)}`));
     return () => { cancelled = true; };
-  }, [a.online, a.user?.uid, chat?.id, busy]);
+  }, [a.online, userUid, chatId, busy]);
   async function exportChat(format: "txt" | "html") {
     if (!chat || !character) return;
     const lines = rows.map((m) => `${m.role === "USER" ? a.activePersona?.name || "User" : character.name}\n${m.swipes[m.activeSwipeIndex] || m.swipes[0] || ""}`).join("\n\n");

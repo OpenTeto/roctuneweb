@@ -293,10 +293,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const userUid = user?.uid;
+
   useEffect(() => {
     if (authStatus !== "signedIn" || !user) return;
     void refreshTier();
-  }, [authStatus, user?.uid, refreshTier]);
+  }, [authStatus, user, refreshTier]);
 
   const applyQuotaHeaders = useCallback((headers: Headers) => {
     const rawCount = headers.get("X-Norys-Daily-Count");
@@ -340,13 +342,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const initAttemptedRef = useRef(false);
 
   useEffect(() => {
-    if (authStatus !== "signedIn" || !user) return;
+    if (authStatus !== "signedIn" || !userUid) return;
     // Offline: keep whatever data is already in state and wait for the
     // connectivity flip (which re-runs this effect) instead of churning.
     if (!online) return;
 
     initAttemptedRef.current = false;
-    const uid = user.uid;
+    const uid = userUid;
     let settingsLoaded = false;
     let presetsLoaded = false;
     let currentSettings: UserSettings | null = null;
@@ -443,7 +445,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubPersonas();
       unsubChats();
     };
-  }, [authStatus, user?.uid, online, resumeTick]);
+  }, [authStatus, userUid, online, resumeTick]);
 
   // --- derived -----------------------------------------------------------
 
