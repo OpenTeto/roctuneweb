@@ -1,0 +1,68 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, ScrollView, Text, View } from "react-native";
+import { useApp } from "../state/AppContext";
+import { AppText, Button, Card, Input, ListRow, SegmentedControl, Sheet } from "../ui";
+import { colors, typography } from "../theme/tokens";
+import { addChatMemory, deleteChatMemory, subscribeChatMemories, updateChatMemory, updateChatOverrides } from "../lib/schema";
+import type { ChatMemory, ChatSession } from "../lib/schema";
+import { WRITING_STYLE_LABELS, type StyleOverride } from "../lib/llm/config";
+
+export function InspectorSheet({ visible, onClose, chat, character, messages, onSync }: {
+  visible: boolean; onClose: () => void; chat: ChatSession; character: { name: string; personality?: string; backstory?: string; appearance?: string } | null;
+  messages: Array<{ role: "USER" | "ASSISTANT"; content: string }>; onSync: () => Promise<void>;
+}) {
+  const app = useApp();
+  const [memories, setMemories] = useState<ChatMemory[]>([]);
+  const [search, setSearch] = useState("");
+  const [newMemory, setNewMemory] = useState("");
+  const [summary, setSummary] = useState(chat.memorySummary);
+  const [note, setNote] = useState(chat.authorsNote);
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"memory" | "character" | "style">("memory");
+  useEffect(() => {
+    if (!visible || !app.user) return;
+    return subscribeChatMemories(app.user.uid, chat.id, setMemories, (e) => Alert.alert("Memory", e.message));
+  }, [visible, app.user?.uid, chat.id]);
+  useEffect(() => { setSummary(chat.memorySummary); setNote(chat.authorsNote); }, [chat.id, chat.memorySummary, chat.authorsNote]);
+  const filtered = useMemo(() => memories.filter((m) => m.text.toLowerCase().includes(search.toLowerCase())), [memories, search]);
+  const updateOverride = async (patch: Parameters<typeof updateChatOverrides>[2]) => {
+    if (!app.user) return;
+    try { await updateChatOverrides(app.user.uid, chat.id, patch); } catch (e) { Alert.alert("Could not save", String(e)); }
+  };
+  const saveMemoryFields = async () => {
+    if (!app.user) return;
+    setBusy(true);
+    try { await updateChatMemory(app.user.uid, chat.id, { memorySummary: summary, authorsNote: note }); }
+    catch (e) { Alert.alert("Could not save", String(e)); }
+    finally { setBusy(false); }
+  };
+  const addPinned = async () => {
+    if (!app.user || !newMemory.trim()) return;
+    try { await addChatMemory(app.user.uid, chat.id, newMemory, "USER"); setNewMemory(""); }
+    catch (e) { Alert.alert("Could not pin memory", String(e)); }
+  };
+  const setStyle = (style: StyleOverride) => { void updateOverride({ styleOverride: style }); };
+  const effectiveStyle = chat.styleOverride === "INHERIT" ? (app.settings?.writingStyle ?? "GROUNDED_MODERN") : chat.styleOverride;
+  return <Sheet visible={visible} onClose={onClose}><View style={{ gap: 13, maxHeight: "88%" }}>
+    <View><Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 20 }}>Inspector</Text><AppText variant="mono">{memories.length} pinned · {messages.length} msgs · ~{messages.reduce((n, m) => n + Math.ceil(m.content.length / 4), 0)} tokens</AppText></View>
+    <SegmentedControl value={tab} options={[{ value: "memory", label: "Memory" }, { value: "character", label: "Character" }, { value: "style", label: "Style" }]} onChange={setTab} />
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 20 }}>
+      {tab === "memory" ? <>
+        <Card><Text style={{ color: colors.alabaster200, fontFamily: typography.sansSemiBold }}>LiveMind</Text><AppText variant="mono">Context {app.tierSnapshot.limits.contextLimit.toLocaleString()} · summary {chat.summaryUpToOrder >= 0 ? `through #${chat.summaryUpToOrder}` : "not summarized"}</AppText><Text style={{ color: colors.alabaster400, fontSize: 12, marginTop: 8 }} numberOfLines={5}>{chat.liveState || "No extracted LiveMind state yet."}</Text><Button title="Sync memory" kind="secondary" busy={busy} onPress={async () => { setBusy(true); try { await onSync(); } catch (e) { Alert.alert("Memory sync failed", String(e)); } finally { setBusy(false); } }} /></Card>
+        <Input value={search} onChangeText={setSearch} placeholder="Search pinned memories" />
+        {filtered.map((m) => <ListRow key={m.id} title={m.text} subtitle={m.source === "AI" ? "Auto-extracted" : "Pinned by you"} icon="trash-outline" destructive onPress={() => Alert.alert("Delete pinned memory?", m.text, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => app.user && void deleteChatMemory(app.user.uid, chat.id, m.id) }])} />)}
+        <Input value={newMemory} onChangeText={setNewMemory} placeholder="Add a permanent fact" maxLength={240} /><Button title="Pin memory" disabled={!newMemory.trim()} onPress={() => void addPinned()} />
+        <Input label="Story summary" value={summary} onChangeText={setSummary} multiline /><Input label="Author's note" value={note} onChangeText={setNote} multiline maxLength={2000} /><Button title="Save memory notes" busy={busy} onPress={() => void saveMemoryFields()} />
+      </> : null}
+      {tab === "character" ? <Card><Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 18 }}>{character?.name ?? chat.characterName}</Text>{[character?.personality, character?.backstory, character?.appearance].filter(Boolean).map((x, i) => <Text key={i} style={{ color: colors.alabaster300, fontSize: 13, lineHeight: 19 }}>{x}</Text>)}<Text style={{ color: colors.muted, fontSize: 12 }}>Character edits are managed in Studio.</Text></Card> : null}
+      {tab === "style" ? <>
+        <Text style={{ color: colors.alabaster300 }}>Chat style override</Text>
+        <SegmentedControl value={chat.styleOverride} options={[{ value: "INHERIT", label: "Default" }, { value: "GROUNDED_MODERN", label: "Grounded" }, { value: "CINEMATIC", label: "Cinematic" }, { value: "CUSTOM", label: "Custom" }]} onChange={setStyle} />
+        <AppText>Effective: {WRITING_STYLE_LABELS[effectiveStyle]}</AppText>
+        <Button title={chat.useSamplerOverride ? "Disable chat sampler overrides" : "Use chat sampler overrides"} kind="secondary" onPress={() => void updateOverride({ useSamplerOverride: !chat.useSamplerOverride })} />
+        {[['temperature', chat.temperatureOverride, 0, 2], ['topP', chat.topPOverride, 0, 1], ['minP', chat.minPOverride, 0, 1], ['repetitionPenalty', chat.repetitionPenaltyOverride, 0.5, 2]].map(([key, value, min, max]) => <Input key={String(key)} label={`${key} (${min}–${max})`} keyboardType="decimal-pad" value={String(value)} editable={chat.useSamplerOverride} onChangeText={(v) => { const n = Number(v); if (Number.isFinite(n) && n >= Number(min) && n <= Number(max)) void updateOverride({ [key]: n }); }} />)}
+        <Input label="Max tokens" keyboardType="number-pad" value={String(chat.maxTokensOverride)} editable={chat.useSamplerOverride} onChangeText={(v) => { const n = Number(v); if (Number.isInteger(n) && n >= 1 && n <= 8192) void updateOverride({ maxTokensOverride: n }); }} />
+      </> : null}
+    </ScrollView>
+  </View></Sheet>;
+}
