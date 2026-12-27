@@ -1,6 +1,6 @@
-# Norys Mobile — Handoff (Phases 1–5)
+# Norys Mobile — Handoff (Phases 1–9)
 
-Phases 1–5 are implemented on `feat/mobile-app`. `npx tsc --noEmit` in `mobile/` passes. Native device smoke testing is still needed.
+Phases 1–9 are implemented on `feat/mobile-app`. `npx tsc --noEmit` and Expo lint pass in `mobile/`. Native device smoke testing is still needed. Phase 9 adds swipe alternatives, regenerate/continue, and fork-from-message, matching the web message-row semantics.
 
 ---
 
@@ -142,7 +142,7 @@ Parallel to web naming: web "Studio" is the Characters tab; web "Chat" tab is th
 
 ## 4. Known gaps / risks
 
-- Phase 4 replaced tab/chat placeholders with native screens. Character editing/generation remains a later-phase gap. Discover can save/start catalog characters; Personas supports create/edit/delete/set active; Chats supports long-press rename/delete; Chat streams through the authenticated SSE endpoint.
+- Phase 4 replaced tab/chat placeholders with native screens. Phase 9 adds alternative swipes, regenerate/continue, and message forks. Character editing/generation remains a later-phase gap. Discover can save/start catalog characters; Personas supports create/edit/delete/set active; Chats supports long-press rename/delete; Chat streams through the authenticated SSE endpoint.
 - **Prompt parity is not automated**; see §11. Mobile uses the ported shared `buildPromptMessages` function.
 - **Google sign-in** native OAuth (see §3.3).
 - **OTA / EAS project id**: `app.json` has no `extra.eas.projectId` and no `owner`. `package.json`
@@ -426,3 +426,11 @@ Current verification is static TypeScript. No physical-device build or live Appw
 - Preview APK steps (not run): install EAS CLI with `npx eas-cli@latest`; run `npx eas-cli@latest login`; configure Android package identifier in `mobile/app.json`; run `npx eas-cli@latest init` from `mobile/` to create/link the project and populate `extra.eas.projectId`; review `mobile/eas.json` preview (`distribution: internal`, `buildType: apk`); run `npx eas-cli@latest build -p android --profile preview`; download the signed APK from the EAS build page and install it on a test device. Do not use local `assembleRelease` as a substitute for EAS signing. This environment has no EAS project/credentials, so no build was attempted.
 - Google sign-in remains intentionally stubbed. In Appwrite Console: (1) open the Norys project → Auth → Settings → enable Google; (2) create OAuth 2.0 Web client credentials in Google Cloud Console and add the exact redirect/callback URI shown by Appwrite to Authorized redirect URIs; (3) paste the Google client ID/secret into Appwrite's Google provider settings; (4) register Android and iOS native platforms in Appwrite using the final package/bundle IDs; (5) create Android OAuth credentials for the package name and EAS signing-certificate SHA-1, and iOS OAuth credentials for the bundle ID; (6) add required client IDs and redirect scheme to Expo config and implement native callback handling; (7) test sign-in on a signed preview build. Never put the Google client secret in `EXPO_PUBLIC_*`.
 - Final verification: `npx expo config --type public --json` resolved Norys/`roctune-mobile`, `norys` scheme, Android package `dev.norys.mobile`, and `expo-sharing` plugin. Marker scan finds no code TODO/FIXME/HACK; the only TODO mention is this historical handoff text, now removed. No physical-device smoke test or live Appwrite streaming test was possible here.
+
+
+## 12. Phase 9 — chat interactions
+
+- Assistant message horizontal swipes cycle through `swipes[]`; the `activeSwipeIndex` is updated via the existing `updateMessageActiveSwipe` writer and shown as `N / total`.
+- Long-press actions offer Regenerate and Continue on the final assistant message. Regenerate appends a capped alternative and makes it active; Continue appends generated text to the active alternative, matching web semantics. Both use authenticated `/api/llm/chat` SSE.
+- Long-press Fork on user or assistant messages calls existing `forkChatFromMessage` → `POST /api/chats/fork` with `{ sourceChatId, maxOrderIndex }`, then navigates to the returned chat. The server copies rows through the selected message, including exact `swipesJson` and `activeSwipeIndex` fields.
+- Device gesture/stream behavior still needs a real-device smoke test.

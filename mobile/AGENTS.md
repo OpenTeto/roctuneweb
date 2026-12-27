@@ -93,7 +93,7 @@ It shares the same self-hosted Appwrite project/tables as the web app and calls 
 ## Status
 
 - Done: Phases 1–8 (Expo scaffold/data/auth, chat/Inspector + LiveMind, TXT/HTML export, pinned memories, chat overrides and persisted offline retry queue, gated server-side mobile Shinobi signal, prompt parity assertion, EAS/Google setup documentation). Check `HANDOFF.md` for verification and remaining release gates.
-- Remaining: device/E2E smoke testing, secure attestation (the launch header is spoofable), swipe/regenerate/fork UI and richer character editing. No EAS project or Google OAuth credentials have been configured.
+- Done: message swipe alternatives with persisted active index, last-assistant regenerate/continue, and fork-from-message (web `/api/chats/fork` semantics). Remaining: device/E2E smoke testing, secure attestation (the launch header is spoofable), and richer character editing. No EAS project or Google OAuth credentials have been configured.
 - UI kit: `src/ui/index.tsx` + `src/ui/Slider.tsx` (custom PanResponder slider with haptics — used by Inspector sampler controls). `TextPromptModal` is the cross-platform prompt input (replaces iOS-only `Alert.prompt`; used by chat rename). Characters tab has a create-character sheet; Chats "New" opens a pick-character sheet that starts a chat directly.
 - Screens live in `src/app/` (Expo Router). Non-route UI goes in `src/components/` (create it).
 
