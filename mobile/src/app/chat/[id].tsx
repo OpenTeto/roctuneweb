@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet } from "react-native";
-import { useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
 import { Input, Button, Avatar, AppText, ErrorNotice } from "../../ui";
@@ -43,10 +43,10 @@ export default function ChatScreen() {
   const chatId = chat?.id;
   const mountedRef = useRef(true);
   const streamAbortRef = useRef<AbortController | null>(null);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; streamAbortRef.current?.abort(); };
-  }, []);
+    return () => { mountedRef.current = false; streamAbortRef.current?.abort(); streamAbortRef.current = null; };
+  }, []));
   useEffect(() => {
     if (!id || !userUid) return;
     let live = true;
@@ -75,15 +75,18 @@ export default function ChatScreen() {
   async function completeLast(mode: "regenerate" | "continue", target: ChatMessage) {
     if (busy || !a.user || !chat || !character || !a.online) return;
     setError(null); setBusy(true); setStream("");
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
     try {
       const history = rows.filter((m) => m.orderIndex <= target.orderIndex).map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" }));
       const promptHistory = mode === "continue" ? history : history.slice(0, -1);
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: promptHistory, samplers, continueMode: mode === "continue" });
-      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }) });
+      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error || `Server returned ${res.status}`); }
       a.applyQuotaHeaders(res.headers);
-      const result = await consumeChatSSE(res, (acc) => setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })));
+      const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
+      if (!mountedRef.current || controller.signal.aborted) return;
       const generated = normalizeRoleplayAsterisks(result.content).trim();
       if (!generated) throw new Error("The model returned an empty reply.");
       const swipes = [...target.swipes];
@@ -93,8 +96,8 @@ export default function ChatScreen() {
       const now = Date.now();
       setRows((prev) => prev.map((m) => m.id === target.id ? { ...m, swipes, activeSwipeIndex: active, updatedAt: now } : m));
       await updateMessageSwipes(a.user.uid, chat.id, target.id, swipes, active, rows.at(-1)?.id === target.id ? swipes[active] : undefined, now);
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setStream(""); setBusy(false); }
+    } catch (e) { if (mountedRef.current && !controller.signal.aborted) setError(e instanceof Error ? e.message : String(e)); }
+    finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) { setStream(""); setBusy(false); } }
   }
   async function forkFrom(target: ChatMessage) {
     if (busy || !a.user || !chat) return;
@@ -128,19 +131,23 @@ export default function ChatScreen() {
       return;
     }
     setError(null); setDraft(""); setBusy(true);
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
     try {
       const next = [...userMessages, { role: "USER" as const, content: text }];
       await appendMessage(a.user.uid, chat.id, { role: "USER", content: text, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 1 });
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: next, samplers });
-      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }) });
+      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error || `Server returned ${res.status}`); }
       a.applyQuotaHeaders(res.headers);
-      const result = await consumeChatSSE(res, (acc) => setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })));
+      const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
+      if (!mountedRef.current || controller.signal.aborted) return;
       const answer = normalizeRoleplayAsterisks(result.content);
       await appendMessage(a.user.uid, chat.id, { role: "ASSISTANT", content: answer, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 2 });
-      setStream("");
+      if (mountedRef.current) setStream("");
     } catch (e) {
+      if (!mountedRef.current || controller.signal.aborted) return;
       if (queueOnFailure && !a.online && a.user) {
         const key = `norys.outgoing.${a.user.uid}`;
         const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as Array<{ chatId: string; text: string }>;
@@ -149,7 +156,7 @@ export default function ChatScreen() {
         setError("Connection dropped. Message queued for retry.");
       } else setError(e instanceof Error ? e.message : String(e));
     }
-    finally { setBusy(false); }
+    finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) setBusy(false); }
   }
   async function send() { const text = draft.trim(); if (!text || busy) return; setDraft(""); await sendMessage(text); }
   const sendMessageRef = useRef(sendMessage);
