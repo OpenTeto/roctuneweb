@@ -25,6 +25,7 @@ const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }
 const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, onSend }: { draft: string; busy: boolean; onDraft: (value: string) => void; onSend: () => void }) {
   return <View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex:  1, maxHeight: 130 }} onSubmitEditing={onSend} /><Button title={busy ? "…" : "Send"} disabled={!draft.trim() || busy} onPress={onSend} /></View>;
 });
+type OutgoingQueueItem = { chatId: string; text: string; clientMessageId: string };
 const styles = StyleSheet.create({ messageRow: { maxWidth: "88%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, bubble: { borderRadius: 18, padding: 13 }, swipeHint: { color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }, composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 } });
 
 export default function ChatScreen() {
@@ -130,43 +131,47 @@ export default function ChatScreen() {
   }, [busy, a.user, chat, rows]);
   const renderMessageItem = useCallback(({ item }: { item: ChatMessage }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage]);
 
-  async function sendMessage(text: string, queueOnFailure = true) {
-    if (!text || busy || !a.user || !chat || !character) return;
+  async function sendMessage(text: string, queueOnFailure = true, clientMessageId?: string): Promise<boolean> {
+    if (!text || busy || !a.user || !chat || !character) return false;
     if (!a.online) {
       if (queueOnFailure) {
         const key = `norys.outgoing.${a.user.uid}`;
-        const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as Array<{ chatId: string; text: string }>;
-        queued.push({ chatId: chat.id, text });
+        const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as OutgoingQueueItem[];
+        queued.push({ chatId: chat.id, text, clientMessageId: clientMessageId || `${Date.now()}-${Math.random().toString(36).slice(2)}` });
         await AsyncStorage.setItem(key, JSON.stringify(queued));
         setError("You're offline. Message queued and will retry when connection returns.");
       }
-      return;
+      return false;
     }
     setError(null); setDraft(""); setBusy(true);
     const controller = new AbortController();
     streamAbortRef.current = controller;
+    let serverAccepted = false;
     try {
       const next = [...userMessages, { role: "USER" as const, content: text }];
       await appendMessage(a.user.uid, chat.id, { role: "USER", content: text, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 1 });
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: next, samplers });
-      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
+      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json", ...(clientMessageId ? { "X-Norys-Client-Message-ID": clientMessageId } : {}) }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error || `Server returned ${res.status}`); }
+      serverAccepted = true;
       a.applyQuotaHeaders(res.headers);
       const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
-      if (!mountedRef.current || controller.signal.aborted) return;
+      if (!mountedRef.current || controller.signal.aborted) return serverAccepted;
       const answer = normalizeRoleplayAsterisks(result.content);
       await appendMessage(a.user.uid, chat.id, { role: "ASSISTANT", content: answer, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 2 });
       if (mountedRef.current) setStream("");
+      return true;
     } catch (e) {
-      if (!mountedRef.current || controller.signal.aborted) return;
+      if (serverAccepted || !mountedRef.current || controller.signal.aborted) return serverAccepted;
       if (queueOnFailure && !a.online && a.user) {
         const key = `norys.outgoing.${a.user.uid}`;
-        const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as Array<{ chatId: string; text: string }>;
-        queued.push({ chatId: chat.id, text });
+        const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as OutgoingQueueItem[];
+        queued.push({ chatId: chat.id, text, clientMessageId: clientMessageId || `${Date.now()}-${Math.random().toString(36).slice(2)}` });
         await AsyncStorage.setItem(key, JSON.stringify(queued));
         setError("Connection dropped. Message queued for retry.");
       } else setError(e instanceof Error ? e.message : String(e));
+      return false;
     }
     finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) setBusy(false); }
   }
@@ -178,12 +183,18 @@ export default function ChatScreen() {
     let cancelled = false;
     const key = `norys.outgoing.${userUid}`;
     void (async () => {
-      const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as Array<{ chatId: string; text: string }>;
+      const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as OutgoingQueueItem[];
       const index = queued.findIndex((item) => item.chatId === chatId);
       if (cancelled || index < 0) return;
-      const [item] = queued.splice(index, 1);
+      const [storedItem] = queued.splice(index, 1);
+      const item: OutgoingQueueItem = { ...storedItem, clientMessageId: storedItem.clientMessageId || `${Date.now()}-${Math.random().toString(36).slice(2)}` };
       await AsyncStorage.setItem(key, JSON.stringify(queued));
-      await sendMessageRef.current(item.text, true);
+      const accepted = await sendMessageRef.current(item.text, false, item.clientMessageId);
+      if (!accepted) {
+        const latest = JSON.parse(await AsyncStorage.getItem(key) || "[]") as OutgoingQueueItem[];
+        if (!latest.some((queuedItem) => queuedItem.clientMessageId === item.clientMessageId)) latest.push(item);
+        await AsyncStorage.setItem(key, JSON.stringify(latest));
+      }
     })().catch((e) => setError(`Queued retry failed: ${String(e)}`));
     return () => { cancelled = true; };
   }, [a.online, userUid, chatId, busy]);

@@ -439,6 +439,7 @@ Current verification is static TypeScript. No physical-device build or live Appw
 
 - Android bundle export was verified before this pass (`npx expo export --platform android`, output at `/tmp/norys-export`); it was not rerun.
 - Chat message rows and composer are memoized, the message key extractor is stable, and row presentation styles are hoisted to a module `StyleSheet`.
-- Connectivity watch now exposes teardown for its timer and AppState listener; AppContext pairs that teardown with its subscriptions. Chat stream abort-on-unmount was not completed in this pass and remains a bug-fix follow-up.
+- Connectivity watch exposes teardown for its timer and AppState listener; AppContext pairs teardown with subscriptions. Chat SSE requests receive an AbortSignal and abort on route blur/unmount; stream callbacks and post-stream updates check the mounted/focused guard.
+- Chat message and chats-list row render callbacks use `useCallback`; message rows and composer remain memoized.
+- Offline retries retain a client message ID and send it in `X-Norys-Client-Message-ID`; queue items are dequeued for sending and re-enqueued with the same ID unless an HTTP response accepts the request. The current server does not implement ID deduplication, so failure before an HTTP response remains ambiguous and exactly-once delivery is not guaranteed.
 - TypeScript passed before each code commit. Real-device chat streaming, swipe responsiveness, and reconnect behavior remain device-test flags; no device/E2E environment was available.
-- Offline queue still removes an item before the retry request is accepted. Exactly-once delivery remains unresolved; retries may duplicate after ambiguous network failure. A backend idempotency contract or acceptance-aware queue change is still needed.
