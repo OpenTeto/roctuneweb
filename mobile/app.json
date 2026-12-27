@@ -34,6 +34,17 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
+    "updates": {
+      "url": "https://u.expo.dev/00000000-0000-0000-0000-000000000000",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": { "policy": "appVersion" },
+    "extra": {
+      "eas": { "projectId": "00000000-0000-0000-0000-000000000000" },
+      "easProjectSetupTodo": "Replace placeholder projectId after `eas init` before publishing builds or OTA updates."
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",

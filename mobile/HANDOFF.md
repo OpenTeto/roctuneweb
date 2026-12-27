@@ -1,10 +1,6 @@
-# Norys Mobile — Handoff (Phase 1 + Phase 2)
+# Norys Mobile — Handoff (Phases 1–5)
 
-Scope delivered by the previous agent per the requester's cutoff: **Phase 1 (scaffold)** and
-**Phase 2 (Appwrite / auth / realtime port + AppContext)** only. Phase 3 (design system),
-Phase 4 (screens), Phase 5 (polish) were **not** started — that is the incoming agent's job.
-
-Branch: `feat/mobile-app` · Head: `6e1b28f` · `npx tsc --noEmit` in `mobile/`: **clean (exit 0)**.
+Phases 1–5 are implemented on `feat/mobile-app`. `npx tsc --noEmit` in `mobile/` passes. Native device smoke testing is still needed.
 
 ---
 
@@ -37,6 +33,8 @@ Commits:
 | --- | --- |
 | `5a38b8c` | `feat(mobile): phase 1 — Expo SDK 58 scaffold, tokens, Appwrite RN client, ported data layer` |
 | `6e1b28f` | `feat(mobile): phase 2 — auth flow, realtime AppContext, SSE port, CORS middleware` |
+| `4074f9d` | `feat(mobile): phase 3 — reusable iOS-dark UI kit` |
+| `dcfb657` | `feat(mobile): phase 4 — native tabs and streaming chat screens` |
 
 Web repo changes (same branch, outside `mobile/`):
 - `.gitignore`: added `/mobile/node_modules`, `/mobile/.expo`, `/mobile/dist`, `/mobile/web-build`,
@@ -144,8 +142,8 @@ Parallel to web naming: web "Studio" is the Characters tab; web "Chat" tab is th
 
 ## 4. Known gaps / risks
 
-- **No screens yet.** All 5 tabs and `chat/[id]` are placeholders. The incoming agent must build
-  them (see §9).
+- Phase 4 replaced tab/chat placeholders with native screens. Character editing/generation remains a later-phase gap. Discover can save/start catalog characters; Personas supports create/edit/delete/set active; Chats supports long-press rename/delete; Chat streams through the authenticated SSE endpoint.
+- **Prompt parity is not automated**; see §11. Mobile uses the ported shared `buildPromptMessages` function.
 - **Google sign-in** native OAuth (see §3.3).
 - **OTA / EAS project id**: `app.json` has no `extra.eas.projectId` and no `owner`. `package.json`
   has an `update` script (`eas update …`) that will fail until a project is linked. Not stubbed
@@ -395,3 +393,26 @@ npx expo start                # notes: package.json "start" uses --localhost; us
 - For a standalone APK later: `npx eas-cli@latest build -p android --profile preview` requires
   `eas login` + `eas init` (sets `extra.eas.projectId` — not configured yet).
 ```
+
+## 11. Phases 3–5 shipped and remaining roadmap
+
+### Phase 3 — UI foundation
+`src/ui/index.tsx` now contains Screen/SafeArea wrapper, ScreenHeader, Card, Button, Input, ListRow, SegmentedControl, Sheet, gradient Avatar, EmptyState, ErrorNotice, Spinner, and body/prose/mono typography. Tokens and bundled fonts are reused; button interactions use Expo haptics.
+
+### Phase 4 — screens
+- Chats list with search, character avatar, long-press rename/delete, and character start route.
+- Discover catalog with search and story start/save flow.
+- Characters/Studio list with start-chat and delete; editor/generation not yet available.
+- Personas create/edit/delete/activate.
+- Account tier/quota display, writing-style selection, samplers entry point, and sign-out.
+- `/chat/[id]` loads and subscribes to messages, builds prompts through the ported config helper, calls authenticated SSE, applies quota headers, formats roleplay asterisks, and persists user/assistant messages.
+
+### Phase 5 — polish
+Expo scheme `norys` and Expo Router provide `norys://chat/:id`; SafeAreaProvider, keyboard avoidance, haptic button selection, loading/empty/error UI, and FlatList are in place. `eas.json` has preview channel/internal APK and production profiles. `app.json` carries an all-zero EAS project placeholder and TODO; replace via EAS project setup before actual OTA/build publication. Prompt parity gap is detailed in `PROMPT_PARITY.md`.
+
+### Phases 6–8 still needed
+- **Phase 6 / Inspector + LiveMind:** memory panel and pinned memory CRUD, side-character state, style/author-note controls, and server-gated Inspector UI.
+- **Phase 7 / data features:** export, pinned memory workflows, per-chat overrides, offline persistence/queue and robust conflict handling; refine character editor and persona/character generation.
+- **Phase 8 / release:** release QA, accessibility/device smoke tests, server-side trusted mobile-shinobi grant (never client-declared), native Google sign-in credentials/Appwrite platform setup, signed APK/EAS credentials, OTA project initialization, and production update validation.
+
+Current verification is static TypeScript. No physical-device build or live Appwrite/SSE end-to-end test was run in this implementation environment.

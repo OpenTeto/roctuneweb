@@ -92,10 +92,8 @@ It shares the same self-hosted Appwrite project/tables as the web app and calls 
 
 ## Status
 
-- Done: Phase 1 (scaffold + data layer) and Phase 2 (auth + realtime `AppContext`). `npx tsc --noEmit`
-  is clean.
-- Not started: Phase 3 (design system), Phase 4 (screens — all tabs and `chat/[id]` are
-  placeholders), Phase 5 (polish).
+- Done: Phases 1–5 (Expo scaffold/data/auth; reusable iOS-dark UI kit; five real tabs and streaming chat; loading/empty/error states, haptics, keyboard/safe-area handling, norys:// links, preview EAS config). `npx tsc --noEmit` is clean.
+- Remaining: device smoke testing; character editor/AI generation, swipe gestures, and prompt parity automation are not shipped. See `HANDOFF.md` §11 and phases 6–8.
 - Screens live in `src/app/` (Expo Router). Non-route UI goes in `src/components/` (create it).
 
 ## Environment (`mobile/.env`, copied from `.env.example`)
