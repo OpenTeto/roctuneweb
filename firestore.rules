@@ -1,0 +1,341 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Global shared collections:
+//   - /characters/{characterId} (accessible by all signed-in users)
+//
+// All user-scoped collections are strictly scoped under /users/{userId} and
+// accessible only by the authenticated owner (request.auth.uid == userId).
+//
+// 0. Collection: /characters/{characterId} (Global Shared Characters & Scenario Cards)
+//    Fields: cardType (enum), name (string 1..120), tagline (string <=280),
+//            personality (string <=6000), backstory (string <=8000),
+//            appearance (string <=3000), scenario (string <=6000),
+//            firstMessage (string <=8000), exampleDialogues (string <=8000),
+//            tags (list <=15), customRules (string <=6000), avatarType (enum),
+//            avatarValue (string <=350000), avatarColorHex (string <=16),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 1. Collection: /users/{userId}/settings/{settingId}
+//    Fields: activePresetId (string <=128), writingStyle (enum),
+//            customSystemPrompt (string <=8000), activePersonaId (string <=128),
+//            startersSeeded (bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 2. Collection: /users/{userId}/presets/{presetId}
+//    Fields: name (string 1..80), baseUrl (string <=500), apiKey (string <=500),
+//            modelId (string <=200), temperature (0..2.5), minP (0..1), topP (0..1),
+//            repetitionPenalty (0.8..2.0), maxTokens (int 16..16384),
+//            contextLimit (int 512..262144), createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 3. Legacy Characters & Scenario Cards (retained for per-user migration/cleanup)
+//    Collection: /users/{userId}/characters/{characterId}
+//    Fields: cardType (enum), name (string 1..120), tagline (string <=280),
+//            personality (string <=6000), backstory (string <=8000),
+//            appearance (string <=3000), scenario (string <=6000),
+//            firstMessage (string <=8000), exampleDialogues (string <=8000),
+//            tags (list <=15), customRules (string <=6000), avatarType (enum),
+//            avatarValue (string <=350000), avatarColorHex (string <=16),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 4. Collection: /users/{userId}/personas/{personaId}
+//    Fields: name (string 1..80), description (string <=3000),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 5. Collection: /users/{userId}/chats/{chatId}
+//    Fields: characterId (validId, immutable), characterName (string 1..120),
+//            title (string 1..160), memorySummary (string <=12000),
+//            authorsNote (string <=2000), styleOverride (enum),
+//            useSamplerOverride (bool), temperatureOverride (0..2.5),
+//            topPOverride (0..1), minPOverride (0..1), repetitionPenaltyOverride (0.8..2.0),
+//            maxTokensOverride (int 16..16384), lastMessagePreview (string <=300),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 6. Subcollection: /users/{userId}/chats/{chatId}/messages/{messageId}
+//    Fields: role (enum USER|ASSISTANT, immutable), swipes (list 1..30),
+//            activeSwipeIndex (int 0..swipes.size()-1), orderIndex (int >=0, immutable),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// 7. Subcollection: /users/{userId}/chats/{chatId}/memories/{memoryId}
+//    Append-only / immutable permanent pinned memories for a chat.
+//    Fields (exact):
+//      - text: string (required, 1..240 chars)
+//      - source: string (required, 'USER' | 'AI')
+//      - createdAt: timestamp (required, <= request.time)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function validTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Entity validators (Anti-Update-Gap blueprints)
+    function isValidUserSettings(data) {
+      return data.activePresetId is string && data.activePresetId.size() <= 128 &&
+             data.writingStyle is string && data.writingStyle in ['GROUNDED_MODERN', 'CINEMATIC', 'CUSTOM'] &&
+             data.customSystemPrompt is string && data.customSystemPrompt.size() <= 8000 &&
+             data.activePersonaId is string && data.activePersonaId.size() <= 128 &&
+             data.startersSeeded is bool &&
+             validTimestamp(data.createdAt) &&
+             validTimestamp(data.updatedAt);
+    }
+
+    function isValidApiPreset(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.baseUrl is string && data.baseUrl.size() <= 500 &&
+             data.apiKey is string && data.apiKey.size() <= 500 &&
+             data.modelId is string && data.modelId.size() <= 200 &&
+             data.temperature is number && data.temperature >= 0.0 && data.temperature <= 2.5 &&
+             data.minP is number && data.minP >= 0.0 && data.minP <= 1.0 &&
+             data.topP is number && data.topP >= 0.0 && data.topP <= 1.0 &&
+             data.repetitionPenalty is number && data.repetitionPenalty >= 0.8 && data.repetitionPenalty <= 2.0 &&
+             data.maxTokens is int && data.maxTokens >= 16 && data.maxTokens <= 16384 &&
+             data.contextLimit is int && data.contextLimit >= 512 && data.contextLimit <= 262144 &&
+             validTimestamp(data.createdAt) &&
+             validTimestamp(data.updatedAt);
+    }
+
+    function isValidCharacterCard(data) {
+      return data.cardType is string && data.cardType in ['CHARACTER', 'SCENARIO'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.tagline is string && data.tagline.size() <= 280 &&
+             data.personality is string && data.personality.size() <= 6000 &&
+             data.backstory is string && data.backstory.size() <= 8000 &&
+             data.appearance is string && data.appearance.size() <= 3000 &&
+             data.scenario is string && data.scenario.size() <= 6000 &&
+             data.firstMessage is string && data.firstMessage.size() <= 8000 &&
+             data.exampleDialogues is string && data.exampleDialogues.size() <= 8000 &&
+             data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.customRules is string && data.customRules.size() <= 6000 &&
+             data.avatarType is string && data.avatarType in ['DRAWABLE', 'BASE64', 'INITIALS'] &&
+             data.avatarValue is string && data.avatarValue.size() <= 350000 &&
+             data.avatarColorHex is string && data.avatarColorHex.size() <= 16 &&
+             validTimestamp(data.createdAt) &&
+             validTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPersona(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 3000 &&
+             validTimestamp(data.createdAt) &&
+             validTimestamp(data.updatedAt);
+    }
+
+    function isValidChatSession(data) {
+      return data.characterId is string && isValidId(data.characterId) &&
+             data.characterName is string && data.characterName.size() >= 1 && data.characterName.size() <= 120 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.memorySummary is string && data.memorySummary.size() <= 12000 &&
+             data.authorsNote is string && data.authorsNote.size() <= 2000 &&
+             data.styleOverride is string && data.styleOverride in ['INHERIT', 'GROUNDED_MODERN', 'CINEMATIC', 'CUSTOM'] &&
+             data.useSamplerOverride is bool &&
+             data.temperatureOverride is number && data.temperatureOverride >= 0.0 && data.temperatureOverride <= 2.5 &&
+             data.topPOverride is number && data.topPOverride >= 0.0 && data.topPOverride <= 1.0 &&
+             data.minPOverride is number && data.minPOverride >= 0.0 && data.minPOverride <= 1.0 &&
+             data.repetitionPenaltyOverride is number && data.repetitionPenaltyOverride >= 0.8 && data.repetitionPenaltyOverride <= 2.0 &&
+             data.maxTokensOverride is int && data.maxTokensOverride >= 16 && data.maxTokensOverride <= 16384 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+             (!('liveState' in data) || (data.liveState is string && data.liveState.size() <= 4000)) &&
+             validTimestamp(data.createdAt) &&
+             validTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.role is string && data.role in ['USER', 'ASSISTANT'] &&
+             data.swipes is list && data.swipes.size() >= 1 && data.swipes.size() <= 30 && data.swipes[0] is string &&
+             data.activeSwipeIndex is int && data.activeSwipeIndex >= 0 && data.activeSwipeIndex < data.swipes.size() &&
+             data.orderIndex is int && data.orderIndex >= 0 &&
+             validTimestamp(data.createdAt) &&
+             validTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMemory(data) {
+      return data.text is string && data.text.size() >= 1 && data.text.size() <= 240 &&
+             data.source is string && data.source in ['USER', 'AI'] &&
+             validTimestamp(data.createdAt);
+    }
+
+    // 0. Global Shared Characters & Scenario Cards
+    match /characters/{characterId} {
+      allow get: if isSignedIn() && isValidId(characterId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidId(characterId) &&
+                       incoming().keys().hasAll(['cardType', 'name', 'tagline', 'personality', 'backstory', 'appearance', 'scenario', 'firstMessage', 'exampleDialogues', 'tags', 'customRules', 'avatarType', 'avatarValue', 'avatarColorHex', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['cardType', 'name', 'tagline', 'personality', 'backstory', 'appearance', 'scenario', 'firstMessage', 'exampleDialogues', 'tags', 'customRules', 'avatarType', 'avatarValue', 'avatarColorHex', 'createdAt', 'updatedAt']) &&
+                       isValidCharacterCard(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(characterId) &&
+                       isValidCharacterCard(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['cardType', 'name', 'tagline', 'personality', 'backstory', 'appearance', 'scenario', 'firstMessage', 'exampleDialogues', 'tags', 'customRules', 'avatarType', 'avatarValue', 'avatarColorHex', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(characterId);
+    }
+
+    // 1. User Settings
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(settingId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       incoming().keys().hasAll(['activePresetId', 'writingStyle', 'customSystemPrompt', 'activePersonaId', 'startersSeeded', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['activePresetId', 'writingStyle', 'customSystemPrompt', 'activePersonaId', 'startersSeeded', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       isValidUserSettings(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['activePresetId', 'writingStyle', 'customSystemPrompt', 'activePersonaId', 'startersSeeded', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+
+    // 2. Saved OpenAI-Compatible API Presets
+    match /users/{userId}/presets/{presetId} {
+      allow get: if isOwner(userId) && isValidId(presetId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(presetId) &&
+                       incoming().keys().hasAll(['name', 'baseUrl', 'apiKey', 'modelId', 'temperature', 'minP', 'topP', 'repetitionPenalty', 'maxTokens', 'contextLimit', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'baseUrl', 'apiKey', 'modelId', 'temperature', 'minP', 'topP', 'repetitionPenalty', 'maxTokens', 'contextLimit', 'createdAt', 'updatedAt']) &&
+                       isValidApiPreset(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(presetId) &&
+                       isValidApiPreset(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseUrl', 'apiKey', 'modelId', 'temperature', 'minP', 'topP', 'repetitionPenalty', 'maxTokens', 'contextLimit', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(presetId);
+    }
+
+    // 3. Legacy Characters & Scenario Cards (owner-only, retained for migration)
+    match /users/{userId}/characters/{characterId} {
+      allow get: if isOwner(userId) && isValidId(characterId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(characterId) &&
+                       incoming().keys().hasAll(['cardType', 'name', 'tagline', 'personality', 'backstory', 'appearance', 'scenario', 'firstMessage', 'exampleDialogues', 'tags', 'customRules', 'avatarType', 'avatarValue', 'avatarColorHex', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['cardType', 'name', 'tagline', 'personality', 'backstory', 'appearance', 'scenario', 'firstMessage', 'exampleDialogues', 'tags', 'customRules', 'avatarType', 'avatarValue', 'avatarColorHex', 'createdAt', 'updatedAt']) &&
+                       isValidCharacterCard(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(characterId) &&
+                       isValidCharacterCard(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['cardType', 'name', 'tagline', 'personality', 'backstory', 'appearance', 'scenario', 'firstMessage', 'exampleDialogues', 'tags', 'customRules', 'avatarType', 'avatarValue', 'avatarColorHex', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(characterId);
+    }
+
+    // 4. User Personas
+    match /users/{userId}/personas/{personaId} {
+      allow get: if isOwner(userId) && isValidId(personaId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(personaId) &&
+                       incoming().keys().hasAll(['name', 'description', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'createdAt', 'updatedAt']) &&
+                       isValidUserPersona(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(personaId) &&
+                       isValidUserPersona(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(personaId);
+    }
+
+    // 5. Chat Sessions
+    match /users/{userId}/chats/{chatId} {
+      allow get: if isOwner(userId) && isValidId(chatId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       incoming().keys().hasAll(['characterId', 'characterName', 'title', 'memorySummary', 'authorsNote', 'styleOverride', 'useSamplerOverride', 'temperatureOverride', 'topPOverride', 'minPOverride', 'repetitionPenaltyOverride', 'maxTokensOverride', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['characterId', 'characterName', 'title', 'memorySummary', 'authorsNote', 'liveState', 'styleOverride', 'useSamplerOverride', 'temperatureOverride', 'topPOverride', 'minPOverride', 'repetitionPenaltyOverride', 'maxTokensOverride', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                       isValidChatSession(incoming()) &&
+                       (existsAfter(/databases/$(database)/documents/characters/$(incoming().characterId)) ||
+                        existsAfter(/databases/$(database)/documents/users/$(userId)/characters/$(incoming().characterId)));
+      allow update: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       isValidChatSession(incoming()) &&
+                       incoming().characterId == existing().characterId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'characterName', 'lastMessagePreview', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memorySummary', 'authorsNote', 'liveState', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['styleOverride', 'useSamplerOverride', 'temperatureOverride', 'topPOverride', 'minPOverride', 'repetitionPenaltyOverride', 'maxTokensOverride', 'updatedAt'])
+                       );
+      allow delete: if isOwner(userId) && isValidId(chatId);
+
+      // 6. Chat Messages Subcollection
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(chatId) && isValidId(messageId);
+        allow list: if isOwner(userId) && isValidId(chatId);
+        allow create: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['role', 'swipes', 'activeSwipeIndex', 'orderIndex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['role', 'swipes', 'activeSwipeIndex', 'orderIndex', 'createdAt', 'updatedAt']) &&
+                         isValidChatMessage(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+        allow update: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().role == existing().role &&
+                         incoming().orderIndex == existing().orderIndex &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['swipes', 'activeSwipeIndex', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(chatId) && isValidId(messageId);
+      }
+
+      // 7. Chat Pinned Memories Subcollection (append-only / immutable)
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(chatId) && isValidId(memoryId);
+        allow list: if isOwner(userId) && isValidId(chatId);
+        allow create: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidId(memoryId) &&
+                         incoming().keys().hasAll(['text', 'source', 'createdAt']) &&
+                         incoming().keys().hasOnly(['text', 'source', 'createdAt']) &&
+                         isValidChatMemory(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+        allow update: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidId(memoryId) &&
+                         isValidChatMemory(incoming()) &&
+                         incoming().source == existing().source &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text']);
+        allow delete: if isOwner(userId) && isValidId(chatId) && isValidId(memoryId);
+      }
+    }
+  }
+}

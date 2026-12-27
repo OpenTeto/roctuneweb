@@ -1,0 +1,1124 @@
+{
+  "version": 1,
+  "targets": [
+    "src"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/app/api/llm/benchmark/route.ts",
+      "file": "src/app/api/llm/benchmark/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/api/llm/chat/route.ts",
+      "file": "src/app/api/llm/chat/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/api/llm/extract-memory/route.ts",
+      "file": "src/app/api/llm/extract-memory/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/api/llm/generate/route.ts",
+      "file": "src/app/api/llm/generate/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/api/llm/models/route.ts",
+      "file": "src/app/api/llm/models/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/api/llm/summarize/route.ts",
+      "file": "src/app/api/llm/summarize/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/globals.css",
+      "file": "src/app/globals.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/layout.tsx",
+      "file": "src/app/layout.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/page.tsx",
+      "file": "src/app/page.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/AuthGate.tsx",
+      "file": "src/components/AuthGate.tsx",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "email",
+      "line": 236,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "field",
+      "value": "password",
+      "line": 263,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleGoogle",
+      "line": 188,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleEmailSubmit",
+      "line": 223,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setEmail",
+      "line": 244,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setPassword",
+      "line": 271,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMode",
+      "line": 293,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleAnonymous",
+      "line": 306,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-email",
+      "line": 237,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-password",
+      "line": 264,
+      "file": "src/components/AuthGate.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/AvatarBadge.tsx",
+      "file": "src/components/AvatarBadge.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/CardEditorModal.tsx",
+      "file": "src/components/CardEditorModal.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClose",
+      "line": 210,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleSubmit",
+      "line": 218,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setAiIdea",
+      "line": 235,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleAiGenerate",
+      "line": 241,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setName",
+      "line": 265,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleImagePick",
+      "line": 279,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setAvatarType",
+      "line": 287,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setAvatarColorHex",
+      "line": 303,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTagline",
+      "line": 325,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTagsRaw",
+      "line": 337,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setPersonality",
+      "line": 352,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setAppearance",
+      "line": 364,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setBackstory",
+      "line": 378,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setScenario",
+      "line": 391,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setFirstMessage",
+      "line": 404,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setExampleDialogues",
+      "line": 418,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCustomRules",
+      "line": 430,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClose",
+      "line": 440,
+      "file": "src/components/CardEditorModal.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ChatsView.tsx",
+      "file": "src/components/ChatsView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPickerOpen",
+      "line": 90,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onGoToStudio",
+      "line": 113,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleStart",
+      "line": 131,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSearch",
+      "line": 161,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCharFilter",
+      "line": 169,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleSaveRename",
+      "line": 223,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTitleDraft",
+      "line": 232,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onOpenChat",
+      "line": 267,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingChatId",
+      "line": 276,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onDeleteChat",
+      "line": 289,
+      "file": "src/components/ChatsView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ChatView.tsx",
+      "file": "src/components/ChatView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onGoToStudio",
+      "line": 299,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit setEditingTitle",
+      "line": 690,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTitleDraft",
+      "line": 703,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setEditingTitle",
+      "line": 704,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTitleDraft",
+      "line": 711,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onSelectChat",
+      "line": 729,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onNewChatForCharacter",
+      "line": 743,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onSelectPersona",
+      "line": 763,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick deleteChatSession",
+      "line": 780,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMobileInspector",
+      "line": 794,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onScroll const",
+      "line": 816,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSwipe",
+      "line": 876,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSwipe",
+      "line": 887,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleRecreateAt",
+      "line": 899,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingMsgId",
+      "line": 910,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleForkFrom",
+      "line": 924,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleDeleteSingle",
+      "line": 935,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleRewindFrom",
+      "line": 945,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setEditingMsgText",
+      "line": 960,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingMsgId",
+      "line": 966,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSaveEdit",
+      "line": 975,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSaveEdit",
+      "line": 983,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSaveEdit",
+      "line": 992,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setInputText",
+      "line": 1077,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown e.preventDefault",
+      "line": 1078,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleStop",
+      "line": 1092,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleContinue",
+      "line": 1103,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSend",
+      "line": 1116,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggleAutoMemory setAutoMemory",
+      "line": 1147,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggleAutoSummary setAutoSummary",
+      "line": 1148,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onAddPinnedMemory addChatMemory",
+      "line": 1149,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDeletePinnedMemory deleteChatMemory",
+      "line": 1152,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onScanMemoriesNow scanRecentForMemories",
+      "line": 1153,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateChatMemory updateChatMemory",
+      "line": 1161,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateChatOverrides updateChatOverrides",
+      "line": 1162,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateGlobalSettings onUpdateGlobalSettings",
+      "line": 1171,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdatePresetSamplers onUpdatePresetSamplers",
+      "line": 1172,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggleAutoMemory setAutoMemory",
+      "line": 1195,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggleAutoSummary setAutoSummary",
+      "line": 1196,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onAddPinnedMemory addChatMemory",
+      "line": 1197,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDeletePinnedMemory deleteChatMemory",
+      "line": 1200,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onScanMemoriesNow scanRecentForMemories",
+      "line": 1201,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateChatMemory updateChatMemory",
+      "line": 1209,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateChatOverrides updateChatOverrides",
+      "line": 1210,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateGlobalSettings onUpdateGlobalSettings",
+      "line": 1213,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdatePresetSamplers onUpdatePresetSamplers",
+      "line": 1214,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCloseMobile setMobileInspector",
+      "line": 1215,
+      "file": "src/components/ChatView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/DashboardShell.tsx",
+      "file": "src/components/DashboardShell.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMobileNavOpen",
+      "line": 266,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setActiveTab",
+      "line": 276,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setActiveTab",
+      "line": 317,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setActiveTab",
+      "line": 340,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSelectedChatId",
+      "line": 362,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick const",
+      "line": 411,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMobileNavOpen",
+      "line": 431,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSyncError",
+      "line": 465,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelectChat setSelectedChatId",
+      "line": 483,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onNewChatForCharacter handleStartChat",
+      "line": 484,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelectPersona handleUpdateGlobalSettings",
+      "line": 485,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdateGlobalSettings handleUpdateGlobalSettings",
+      "line": 488,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onUpdatePresetSamplers handleUpdatePresetSamplers",
+      "line": 489,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onGoToStudio setActiveTab",
+      "line": 490,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChat setSelectedChatId",
+      "line": 499,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onStartNewChat handleStartChat",
+      "line": 503,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRenameChat updateChatMetadata",
+      "line": 504,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDeleteChat deleteChatSession",
+      "line": 507,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onGoToStudio setActiveTab",
+      "line": 508,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSaveCard saveCharacterCard",
+      "line": 515,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDeleteCard deleteCharacterCard",
+      "line": 518,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onStartChat handleStartChat",
+      "line": 519,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSavePersona savePersona",
+      "line": 527,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDeletePersona deletePersona",
+      "line": 530,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSetActivePersona handleUpdateGlobalSettings",
+      "line": 531,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRefreshHealth refreshHealth",
+      "line": 541,
+      "file": "src/components/DashboardShell.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/InspectorPanel.tsx",
+      "file": "src/components/InspectorPanel.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTab",
+      "line": 244,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTab",
+      "line": 256,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onCloseMobile",
+      "line": 271,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onToggleAutoMemory",
+      "line": 354,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onScanMemoriesNow",
+      "line": 361,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onDeletePinnedMemory",
+      "line": 400,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit const",
+      "line": 413,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setNewMemoryText",
+      "line": 431,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onToggleAutoSummary",
+      "line": 468,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSummarizeOlder",
+      "line": 475,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setMemoryDraft",
+      "line": 499,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setNoteDraft",
+      "line": 515,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setNoteDraft",
+      "line": 525,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSaveMemoryAndNote",
+      "line": 536,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onUpdateChatOverrides",
+      "line": 559,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onUpdateGlobalSettings",
+      "line": 583,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCustomPromptDraft",
+      "line": 610,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSavingPrompt",
+      "line": 617,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleResetSamplers",
+      "line": 643,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onUpdateChatOverrides",
+      "line": 658,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleSamplerChange",
+      "line": 673,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleSamplerChange",
+      "line": 681,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleSamplerChange",
+      "line": 689,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleSamplerChange",
+      "line": 697,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleSamplerChange",
+      "line": 706,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange handleSamplerChange",
+      "line": 715,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setLocalVal",
+      "line": 764,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseUp onChange",
+      "line": 765,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTouchEnd onChange",
+      "line": 766,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyUp onChange",
+      "line": 767,
+      "file": "src/components/InspectorPanel.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/PersonasView.tsx",
+      "file": "src/components/PersonasView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleSubmit",
+      "line": 67,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick resetForm",
+      "line": 77,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setName",
+      "line": 98,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDescription",
+      "line": 116,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onSetActivePersona",
+      "line": 175,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingId",
+      "line": 188,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onDeletePersona",
+      "line": 201,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "persona-name",
+      "line": 93,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "persona-desc",
+      "line": 112,
+      "file": "src/components/PersonasView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ServerMonitorView.tsx",
+      "file": "src/components/ServerMonitorView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onRefreshHealth",
+      "line": 112,
+      "file": "src/components/ServerMonitorView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick runBenchmark",
+      "line": 125,
+      "file": "src/components/ServerMonitorView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/StudioView.tsx",
+      "file": "src/components/StudioView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingCard",
+      "line": 104,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit handleQuickGenerate",
+      "line": 118,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setQuickIdea",
+      "line": 130,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSearch",
+      "line": 163,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleStart",
+      "line": 217,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingCard",
+      "line": 231,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onDeleteCard",
+      "line": 245,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setModalOpen",
+      "line": 266,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSave onSaveCard",
+      "line": 267,
+      "file": "src/components/StudioView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/firebase/client.ts",
+      "file": "src/lib/firebase/client.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/firebase/schema.ts",
+      "file": "src/lib/firebase/schema.ts",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "default-cydonia",
+      "line": 588,
+      "file": "src/lib/firebase/schema.ts"
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/llm/config.ts",
+      "file": "src/lib/llm/config.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/llm/server-sse.ts",
+      "file": "src/lib/llm/server-sse.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/llm/sse.ts",
+      "file": "src/lib/llm/sse.ts",
+      "line": 1
+    }
+  ]
+}

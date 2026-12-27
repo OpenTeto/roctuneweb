@@ -1,0 +1,1435 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: #000000;
+  color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.norys-scroll-lock,
+html.norys-scroll-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+::selection {
+  background-color: rgba(10, 132, 255, 0.32);
+  color: #ffffff;
+}
+
+input,
+textarea,
+select {
+  caret-color: #0a84ff;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #8E8E93;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(10, 132, 255, 0.45);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: #3a3a3c;
+  accent-color: #0a84ff;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+/* Apple iOS / UIKit Spring Motion System */
+:root {
+  --ios-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ios-bounce: cubic-bezier(0.22, 1, 0.36, 1);
+  --ios-switch: cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
+/* Keep tap highlight clean on /chat while preserving default Plus Jakarta Sans typography */
+.norys-ios-app {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ios-glass-panel {
+  background: rgba(20, 20, 22, 0.88);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.1),
+    0 12px 36px rgba(0, 0, 0, 0.45);
+}
+
+.ios-glass-bar {
+  background: rgba(20, 20, 22, 0.82);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.11),
+    0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+.ios-glass-popover {
+  background: rgba(28, 28, 30, 0.86);
+  backdrop-filter: blur(36px) saturate(195%);
+  -webkit-backdrop-filter: blur(36px) saturate(195%);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.ios-composer-glass {
+  background: rgba(28, 28, 30, 0.86);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.1),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: border-color 180ms ease, box-shadow 220ms var(--ios-bounce),
+    background-color 180ms ease;
+}
+
+.ios-composer-glass:focus-within {
+  border-color: rgba(10, 132, 255, 0.55);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 3px rgba(10, 132, 255, 0.14),
+    0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes iosBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes iosSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosAlertIn {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes iosPopoverIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+    filter: blur(4px);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(0.5px) scale(1.008);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes iosTurnIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosDrawerLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosDrawerRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosViewIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iosSlideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosBubbleOut {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosBubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosDialogueBubbleIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosActionIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iosRewindOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.93);
+  }
+}
+
+@keyframes iosMsgExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+
+@keyframes iosComposerCatch {
+  0% {
+    transform: translateY(-4px) scale(0.985);
+    box-shadow: 0 0 0 0 rgba(10, 132, 255, 0);
+    border-color: rgba(10, 132, 255, 0.85);
+  }
+  40% {
+    transform: translateY(0) scale(1.015);
+    box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.25);
+    border-color: rgba(10, 132, 255, 0.9);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 rgba(10, 132, 255, 0);
+  }
+}
+
+@keyframes iosInputTextIn {
+  from {
+    opacity: 0.35;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iosRenameSettle {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.95) translateX(-8px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.01) translateX(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateX(0);
+  }
+}
+
+@keyframes iosTitleSwap {
+  0% {
+    opacity: 0;
+    transform: translateY(7px);
+    color: #409cff;
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-1px);
+    color: #64b5ff;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    color: #ffffff;
+  }
+}
+
+@keyframes iosRowFlash {
+  0% {
+    box-shadow: inset 0 0 0 1.5px rgba(10, 132, 255, 0.65);
+    background-color: rgba(10, 132, 255, 0.14);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0);
+  }
+}
+
+@keyframes iosCheckPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-18deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.18) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes iosInspectorIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosListItem {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosCollapseIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes iosToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosTypingDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ios-backdrop-in {
+  animation: iosBackdropIn 200ms ease-out both;
+}
+
+.ios-sheet-in {
+  animation: iosSheetIn 360ms var(--ios-spring) both;
+}
+
+.ios-alert-in {
+  animation: iosAlertIn 260ms cubic-bezier(0.22, 1.08, 0.36, 1) both;
+}
+
+.ios-popover-in {
+  transform-origin: top right;
+  animation: iosPopoverIn 280ms cubic-bezier(0.2, 1.12, 0.32, 1) both;
+}
+
+.ios-turn-in {
+  animation: iosTurnIn 280ms var(--ios-spring) both;
+}
+
+.ios-drawer-left {
+  animation: iosDrawerLeft 320ms var(--ios-spring) both;
+}
+
+.ios-drawer-right {
+  animation: iosDrawerRight 320ms var(--ios-spring) both;
+}
+
+.ios-view-in {
+  animation: iosViewIn 240ms var(--ios-bounce) both;
+}
+
+.ios-slide-left {
+  animation: iosSlideLeft 140ms var(--ios-spring) both;
+}
+
+.ios-slide-right {
+  animation: iosSlideRight 140ms var(--ios-spring) both;
+}
+
+.ios-bubble-out {
+  transform-origin: bottom right;
+  animation: iosBubbleOut 300ms cubic-bezier(0.22, 1.08, 0.36, 1) both;
+}
+
+.ios-bubble-in {
+  transform-origin: bottom left;
+  animation: iosBubbleIn 300ms cubic-bezier(0.22, 1.08, 0.36, 1) both;
+}
+
+.ios-dialogue-bubble-in {
+  transform-origin: bottom left;
+  animation: iosDialogueBubbleIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.ios-action-in {
+  animation: iosActionIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-rewind-out {
+  animation: iosRewindOut 230ms var(--ios-spring) forwards;
+  pointer-events: none;
+}
+
+.ios-msg-exit {
+  animation: iosMsgExit 200ms ease-out forwards;
+  pointer-events: none;
+}
+
+.ios-composer-catch {
+  animation: iosComposerCatch 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-input-text-in {
+  animation: iosInputTextIn 260ms var(--ios-bounce) both;
+}
+
+.ios-rename-settle {
+  animation: iosRenameSettle 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-title-swap {
+  animation: iosTitleSwap 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ios-row-flash {
+  animation: iosRowFlash 620ms ease-out both;
+}
+
+.ios-check-pop {
+  animation: iosCheckPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ios-inspector-in {
+  animation: iosInspectorIn 280ms var(--ios-spring) both;
+}
+
+.ios-list-item {
+  animation: iosListItem 260ms var(--ios-bounce) both;
+}
+
+.ios-collapse-in {
+  animation: iosCollapseIn 260ms cubic-bezier(0.22, 1.06, 0.36, 1) both;
+}
+
+.ios-scale-in {
+  animation: iosScaleIn 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ios-toast-in {
+  animation: iosToastIn 240ms var(--ios-bounce) both;
+}
+
+.ios-typing-dot {
+  animation: iosTypingDot 1.2s ease-in-out infinite;
+}
+
+.ios-typing-dot-2 {
+  animation-delay: 0.2s;
+}
+
+.ios-typing-dot-3 {
+  animation-delay: 0.4s;
+}
+
+.ios-press {
+  transition: transform 180ms var(--ios-bounce), background-color 160ms ease,
+    border-color 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+
+.ios-press:active {
+  transform: scale(0.945);
+}
+
+.ios-row-press {
+  transition: transform 190ms var(--ios-bounce), background-color 160ms ease,
+    color 160ms ease;
+}
+
+.ios-row-press:active {
+  transform: scale(0.982);
+}
+
+@keyframes iosHeroIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosFloatSubtle {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.ios-hero-in {
+  animation: iosHeroIn 560ms var(--ios-spring) both;
+}
+
+.ios-float-subtle {
+  animation: iosFloatSubtle 6s ease-in-out infinite;
+}
+
+.ios-reveal {
+  opacity: 0;
+  transform: translateY(18px) scale(0.99);
+  transition: opacity 620ms var(--ios-spring), transform 620ms var(--ios-spring);
+}
+
+.ios-reveal-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@keyframes norysHorizonPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.045);
+  }
+}
+
+@keyframes norysBranchDraw {
+  from {
+    stroke-dashoffset: 520;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes norysFadeBlurIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px);
+  }
+}
+
+.norys-horizon-pulse {
+  animation: norysHorizonPulse 7.5s ease-in-out infinite;
+}
+
+.norys-branch-draw {
+  stroke-dasharray: 520;
+  animation: norysBranchDraw 560ms var(--ios-spring) both;
+}
+
+.norys-fade-blur-in {
+  animation: norysFadeBlurIn 420ms var(--ios-spring) both;
+}
+
+@keyframes norysHeroLineIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 62%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes norysHeroSoftIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes norysScrollDrop {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, 220%, 0);
+    opacity: 0;
+  }
+}
+
+.norys-hero-nav {
+  animation: norysHeroSoftIn 560ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.norys-hero-line-1 {
+  animation: norysHeroLineIn 680ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.norys-hero-line-2 {
+  animation: norysHeroLineIn 720ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.norys-hero-sub {
+  animation: norysHeroSoftIn 660ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+.norys-hero-cta {
+  animation: norysHeroSoftIn 660ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+
+.norys-scroll-drop {
+  animation: norysScrollDrop 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes iosPayCirclePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes iosPayCheckDraw {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes iosPayShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-7px, 0, 0);
+  }
+  36% {
+    transform: translate3d(6px, 0, 0);
+  }
+  54% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  72% {
+    transform: translate3d(3px, 0, 0);
+  }
+  88% {
+    transform: translate3d(-1px, 0, 0);
+  }
+}
+
+@keyframes iosPayPulseRing {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.ios-pay-circle-pop {
+  animation: iosPayCirclePop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ios-pay-check-draw {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: iosPayCheckDraw 360ms cubic-bezier(0.22, 1, 0.36, 1) 170ms forwards;
+}
+
+.ios-pay-shake {
+  animation: iosPayShake 460ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.ios-pay-pulse-ring {
+  animation: iosPayPulseRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Auth entry: sign in, create account and the private preview gate.
+   Ink-black surfaces, one scene image, off-white primary, iOS grouped fields. */
+.nl-stage {
+  --nl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nl-surface: #1c1c1e;
+  --nl-raised: #2c2c2e;
+  --nl-text: #f5f5f7;
+  --nl-text-2: #a1a1aa;
+  --nl-text-3: #8e8e93;
+  --nl-line: rgba(255, 255, 255, 0.08);
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  background: #000;
+  color: var(--nl-text);
+  font-family: "Orbit Inter", var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.nl-scene {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 40px;
+  overflow: hidden;
+  background: #05060a url("/images/norys_rain_balcony_1797690575305.jpg") center 74% / cover no-repeat;
+}
+
+.nl-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 70%, #000 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.36) 40%, rgba(0, 0, 0, 0.08) 62%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+.nl-brand {
+  width: fit-content;
+  color: var(--nl-text);
+  font-family: "Orbit Newsreader", var(--font-serif), Georgia, serif;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  transition: opacity 160ms var(--nl-ease);
+}
+
+.nl-brand:hover { opacity: 0.8; }
+
+.nl-scene-copy {
+  margin-top: clamp(48px, 12svh, 112px);
+}
+
+.nl-scene-title {
+  max-width: 12ch;
+  margin: 0;
+  font-family: "Orbit Newsreader", var(--font-serif), Georgia, serif;
+  font-size: clamp(40px, 4.6vw, 64px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.nl-scene-title em {
+  color: #c8dcff;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.nl-scene-sub {
+  max-width: 32ch;
+  margin: 20px 0 0;
+  color: rgba(245, 245, 247, 0.74);
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.nl-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px;
+  background: #000;
+}
+
+.nl-form {
+  width: 100%;
+  max-width: 384px;
+  animation: nlRise 520ms var(--nl-ease) both;
+}
+
+.nl-title {
+  margin: 0;
+  font-family: "Orbit Newsreader", var(--font-serif), Georgia, serif;
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.nl-lede {
+  margin: 8px 0 0;
+  color: var(--nl-text-2);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.nl-switch {
+  margin: 24px 0 20px;
+  height: 44px !important;
+}
+
+.nl-switch button {
+  font-size: 14px !important;
+}
+
+.nl-note,
+.nl-error {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.nl-note { color: var(--nl-text-3); }
+.nl-error { color: #ff6961; }
+
+.nl-note svg,
+.nl-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.nl-btn {
+  width: 100%;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 26px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 160ms var(--nl-ease), transform 160ms var(--nl-ease), opacity 160ms var(--nl-ease);
+}
+
+.nl-btn:active:not(:disabled) { transform: scale(0.98); }
+.nl-btn:disabled { opacity: 0.5; cursor: default; }
+
+.nl-btn-secondary {
+  background: var(--nl-surface);
+  color: var(--nl-text);
+  box-shadow: inset 0 0 0 1px var(--nl-line);
+}
+
+.nl-btn-primary {
+  margin-top: 16px;
+  background: var(--nl-text);
+  color: #0c0c0e;
+}
+
+.nl-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--nl-text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.nl-or::before,
+.nl-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--nl-line);
+}
+
+.nl-group {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--nl-surface);
+  box-shadow: inset 0 0 0 1px var(--nl-line);
+  transition: box-shadow 160ms var(--nl-ease);
+}
+
+.nl-group:focus-within { box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0.7); }
+
+.nl-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+}
+
+.nl-row.has-action { padding-right: 8px; }
+
+.nl-row + .nl-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--nl-line);
+}
+
+.nl-row label,
+.nl-row-label {
+  flex: none;
+  width: 80px;
+  color: var(--nl-text-2);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.nl-row-value {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--nl-text);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nl-input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--nl-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.nl-input::placeholder { color: #7c7c82; }
+
+.nl-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--nl-text);
+  caret-color: var(--nl-text);
+  box-shadow: 0 0 0 1000px var(--nl-surface) inset;
+}
+
+.nl-eye {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--nl-text-3);
+  cursor: pointer;
+  transition: color 160ms var(--nl-ease);
+}
+
+.nl-foot {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 24px;
+  color: var(--nl-text-3);
+  font-size: 13px;
+}
+
+.nl-link {
+  min-height: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 22px;
+  color: inherit;
+  text-decoration: none;
+  transition: color 160ms var(--nl-ease);
+}
+
+.nl-btn:focus-visible,
+.nl-link:focus-visible,
+.nl-eye:focus-visible,
+.nl-brand:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nl-btn-secondary:hover:not(:disabled) { background: var(--nl-raised); }
+  .nl-btn-primary:hover:not(:disabled) { background: #fff; }
+  .nl-link:hover,
+  .nl-eye:hover { color: #fff; }
+}
+
+@keyframes nlRise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (max-width: 899px) {
+  .nl-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .nl-scene {
+    min-height: 0;
+    height: clamp(216px, 34svh, 280px);
+    padding: max(24px, env(safe-area-inset-top)) 24px 24px;
+    background-position: center 70%;
+  }
+
+  .nl-scene::before {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.64) 0%, rgba(0, 0, 0, 0.1) 55%, rgba(0, 0, 0, 0.6) 100%);
+  }
+
+  .nl-scene-copy { display: none; }
+
+  .nl-panel {
+    position: relative;
+    z-index: 1;
+    align-items: flex-start;
+    margin-top: -28px;
+    padding: 32px 20px max(24px, env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+@keyframes iosQuotaTick {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.96) translateY(-1px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.03) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes iosBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes iosSheetOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(28px) scale(0.965);
+  }
+}
+
+@keyframes iosCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosFeatureIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes iosFooterSettle {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iosBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes iosInspectorOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes iosDrawerRightOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.ios-quota-tick {
+  animation: iosQuotaTick 280ms var(--ios-switch) both;
+}
+
+.ios-backdrop-out {
+  animation: iosBackdropOut 190ms ease-in forwards;
+}
+
+.ios-sheet-out {
+  animation: iosSheetOut 220ms var(--ios-spring) forwards;
+}
+
+.ios-card-rise {
+  animation: iosCardRise 360ms var(--ios-spring) both;
+}
+
+.ios-feature-in {
+  animation: iosFeatureIn 260ms var(--ios-bounce) both;
+}
+
+.ios-footer-settle {
+  animation: iosFooterSettle 320ms var(--ios-spring) both;
+}
+
+.ios-bar-grow {
+  transform-origin: left center;
+  animation: iosBarGrow 540ms var(--ios-spring) both;
+}
+
+.ios-inspector-out {
+  animation: iosInspectorOut 210ms var(--ios-spring) forwards;
+  pointer-events: none;
+}
+
+.ios-inspector-slot {
+  transition: width 320ms var(--ios-spring), padding 320ms var(--ios-spring),
+    opacity 220ms ease;
+  will-change: width, opacity;
+}
+
+.ios-inspector-slide {
+  transition: transform 320ms var(--ios-spring);
+  will-change: transform;
+}
+
+.ios-drawer-right-out {
+  animation: iosDrawerRightOut 220ms var(--ios-spring) forwards;
+}
+
+.ios-plan-card {
+  transition: border-color 180ms ease, background-color 180ms ease, transform 200ms var(--ios-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ios-plan-card:hover {
+    background-color: #212124;
+    border-color: rgba(255, 255, 255, 0.16);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-backdrop-in,
+  .ios-backdrop-out,
+  .ios-sheet-in,
+  .ios-sheet-out,
+  .ios-alert-in,
+  .ios-popover-in,
+  .ios-drawer-left,
+  .ios-drawer-right,
+  .ios-drawer-right-out,
+  .ios-view-in,
+  .ios-slide-left,
+  .ios-slide-right,
+  .ios-bubble-out,
+  .ios-bubble-in,
+  .ios-dialogue-bubble-in,
+  .ios-action-in,
+  .ios-turn-in,
+  .ios-list-item,
+  .ios-check-pop,
+  .ios-scale-in,
+  .ios-toast-in,
+  .ios-quota-tick,
+  .ios-card-rise,
+  .ios-feature-in,
+  .ios-footer-settle,
+  .ios-bar-grow,
+  .ios-inspector-in,
+  .ios-inspector-out {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .ios-inspector-slot,
+  .ios-inspector-slide {
+    transition-duration: 0.01ms !important;
+  }
+  .ios-plan-card:hover {
+    transform: none;
+  }
+}
