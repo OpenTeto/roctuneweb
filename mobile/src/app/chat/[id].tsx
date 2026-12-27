@@ -15,10 +15,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
-const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }: { item: ChatMessage; text: string; onLongPress: () => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
+const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }: { item: ChatMessage; text: string; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
   const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
   return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow]} {...swipePan.panHandlers}>
-    <View style={[styles.bubble, { backgroundColor: item.role === "USER" ? colors.userBubble : colors.assistantBubble }]}><Text onLongPress={onLongPress}><AppText variant={item.role === "ASSISTANT" ? "prose" : "body"}>{text}</AppText></Text></View>
+    <View style={[styles.bubble, { backgroundColor: item.role === "USER" ? colors.userBubble : colors.assistantBubble }]}><Text onLongPress={() => onLongPress(item)}><AppText variant={item.role === "ASSISTANT" ? "prose" : "body"}>{text}</AppText></Text></View>
     {item.role === "ASSISTANT" && item.swipes.length > 1 && <Text style={styles.swipeHint}>{item.activeSwipeIndex + 1} / {item.swipes.length} · swipe</Text>}
   </View>;
 });
@@ -117,6 +117,18 @@ export default function ChatScreen() {
     actions.push(pinned ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text, item.role === "USER" ? "USER" : "AI") });
     Alert.alert("Message actions", undefined, [...actions, { text: "Cancel", style: "cancel" }]);
   }
+  const messageActionsRef = useRef(messageActions);
+  messageActionsRef.current = messageActions;
+  const stableMessageActions = useCallback((item: ChatMessage) => messageActionsRef.current(item), []);
+
+  const onSwipeMessage = useCallback((message: ChatMessage, dx: number) => {
+    if (Math.abs(dx) < 36 || busy || !a.user || !chat) return;
+    const index = (message.activeSwipeIndex + (dx < 0 ? 1 : -1) + message.swipes.length) % message.swipes.length;
+    const now = Date.now();
+    setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
+    void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => { if (mountedRef.current) setError(String(e)); });
+  }, [busy, a.user, chat, rows]);
+  const renderMessageItem = useCallback(({ item }: { item: ChatMessage }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage]);
 
   async function sendMessage(text: string, queueOnFailure = true) {
     if (!text || busy || !a.user || !chat || !character) return;
@@ -190,13 +202,7 @@ export default function ChatScreen() {
     <View style={{ flex: 1, paddingTop: 8 }}>
       <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 12, borderBottomColor: colors.hairline, borderBottomWidth: .5 }}><Ionicons name="chevron-back" size={25} color={colors.accent} onPress={() => router.back()} /><Avatar character={character} size="sm" /><View style={{ flex: 1 }}><Text style={{ color: colors.white, fontFamily: typography.sansSemiBold }}>{chat.title}</Text><Text style={{ color: colors.alabaster400, fontSize: 11 }}>{character.name}</Text></View><Text style={{ color: colors.accent, fontFamily: typography.mono, fontSize: 11 }}>{a.tierSnapshot.remaining === null ? "∞" : a.tierSnapshot.remaining}</Text><Ionicons name="share-outline" size={21} color={colors.accent} onPress={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} /><Ionicons name="options-outline" size={22} color={colors.accent} onPress={() => setInspector(true)} /></View>
       {error && <ErrorNotice message={error} />}
-      <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={({ item }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} onLongPress={() => messageActions(item)} onSwipe={(message, dx) => {
-        if (Math.abs(dx) < 36 || busy || !a.user) return;
-        const index = (message.activeSwipeIndex + (dx < 0 ? 1 : -1) + message.swipes.length) % message.swipes.length;
-        const now = Date.now();
-        setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
-        void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => setError(String(e)));
-      }} />} />
+      <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} />
       {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}</AppText><ActivityIndicator size="small" color={colors.accent} /></View>}
       <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} />
     </View>
