@@ -1,6 +1,6 @@
 # Norys (roctuneweb) - Agent Guide
 
-**Norys** (norys.lol) is an AI roleplay/chat web app: character cards, personas, streaming multi-character roleplay, auto memory extraction, and paid tiers. Single-platform today: **Next.js web only**. A mobile app is planned (see [Mobile Plans](#mobile-plans)) but **does not exist in this repo yet**.
+**Norys** (norys.lol) is an AI roleplay/chat app: character cards, personas, streaming multi-character roleplay, auto memory extraction, and paid tiers. Two platforms in this repo: **Next.js web** (`src/`) and an **Expo React Native app** (`mobile/`, branch `feat/mobile-app`, phases 1–8 done — see `mobile/AGENTS.md` + `mobile/HANDOFF.md`).
 
 > Last verified against the working tree: 2026-12-27. If you find a drift between this doc and the code, code wins — fix this doc.
 
@@ -15,7 +15,6 @@ The repo still contains leftover files from the old Firebase era. Nothing in `sr
 | `firebase.json`, `firestore.rules`, `firestore.indexes.json` | Dead. Old Firestore config. Do not deploy with them. |
 | `src/lib/firebase/` | **Does not exist anymore.** Any doc mentioning it is stale. |
 | `UTILITY_MODEL_CASCADE` in `src/lib/llm/config.ts` | Dead export. Nobody imports it. (Planned cleanup: delete.) |
-| `mobile/` directory | Does not exist. Old AGENTS.md/Expo sections were fiction. |
 | `.env` examples referencing `FIREBASE_*` | Stale; real env vars listed below. |
 
 Real backend: **self-hosted Appwrite** (TablesDB + Auth + Realtime), infra at `192.168.1.9` (docker), Google OAuth traffic goes through a WARP tunnel (see `ERROR_CODES.md`).
@@ -24,7 +23,7 @@ Real backend: **self-hosted Appwrite** (TablesDB + Auth + Realtime), infra at `1
 
 ## Platform
 
-### Web (Next.js 15, the only platform)
+### Web (Next.js 15)
 
 - Next.js ^15.2, React 19, TypeScript (strict), Tailwind CSS 3, App Router.
 - Key deps: `appwrite` ^30, `motion` (framer), `@number-flow/react`, `lucide-react`, `qrcode`, shadcn-style primitives in `src/components/ui/`.
@@ -201,8 +200,11 @@ Before declaring done: `npm run lint && npm run typecheck && node --test tests/`
 
 ---
 
-## Mobile Plans (not implemented — plan-of-record as of 2026-12-27)
+## Mobile app (implemented on `feat/mobile-app` — plan-of-record kept below)
 
+The Expo app lives in `mobile/` (SDK 58, expo-router, TS strict). Run it: `cd mobile && npm install && npm run start:lan`, then Expo Go on the phone (same Wi-Fi; `--tunnel` if isolated). It shares the same Appwrite project/tables and calls `/api/llm/*` with a Bearer Appwrite JWT (SecureStore-backed session shim in `mobile/src/lib/appwrite/client.ts`); design system in `mobile/src/ui/`, state in `mobile/src/state/AppContext.tsx`. Server-side shinobi grant for signed-in mobile users: `NORYS_MOBILE_TIER_GRANT=1` (default off) in web env — see `src/lib/tiers/server.ts`; the `X-Norys-Client: expo` signal is spoofable by design and documented. Prompt parity check: `node mobile/scripts/prompt-parity.mjs`. Full status/gaps: `mobile/HANDOFF.md`.
+
+Original plan notes:
 - Stack: **Expo (SDK 58+) + expo-router + TypeScript**, reuse the `appwrite` JS SDK and eventually port `src/lib/appwrite/schema.ts` (framework-agnostic).
 - Backend: same Appwrite project/tables → sessions sync for free; Appwrite Realtime works in RN.
 - LLM: reuse this web app's `/api/llm/*` as the API (Bearer JWT already supported — no cookie work needed). Add CORS for the Expo origin/scheme. Never embed `OPENROUTER_API_KEY`.
