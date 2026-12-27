@@ -197,7 +197,12 @@ test("enforceChatRequestForTier enforces free restrictions strictly", () => {
 
   assert.equal(enforced.model, "deepseek/deepseek-v4.1-flash-1214:floor");
   assert.deepEqual(enforced.reasoning, { enabled: false });
-  assert.deepEqual(enforced.provider, { order: [], allow_fallbacks: true });
+  assert.deepEqual(enforced.provider, {
+    order: ["primalabs", "morph"],
+    ignore: ["hyperbolic", "pearl-research", "modelrun"],
+    max_price: { prompt: 0.05, completion: 0.21 },
+    allow_fallbacks: true,
+  });
   assert.equal(enforced.samplers.contextLimit, 4096);
   assert.equal(enforced.samplers.temperature, DEFAULT_SAMPLERS.temperature);
   assert.equal(enforced.samplers.topP, DEFAULT_SAMPLERS.topP);
@@ -208,7 +213,7 @@ test("enforceChatRequestForTier enforces free restrictions strictly", () => {
   assert.equal(sysCount, 1);
   assert.ok(
     enforced.messages[0].content.startsWith(
-      "Write casual, grounded modern English roleplay"
+      WRITING_STYLE_PROMPTS.GROUNDED_MODERN
     )
   );
   assert.equal(
@@ -290,11 +295,11 @@ test("enforceChatRequestForTier enforces shinobi GLM-5.3 + reasoning low + custo
 
 test("enforceChatRequestForTier enforces per-tier reply length instructions and token caps", () => {
   const shortLine =
-    "Write a tight, grounded beat: 2-3 sentences total. Stay in the moment and match the scene's tone directly.";
+    "Write a tight, grounded beat: 1-3 sentences total. Stay in the moment and match the scene's tone directly.";
   const mediumLine =
-    "Write a balanced, expressive reply: 3-5 sentences total. Stay faithful to the moment's pace and tone; linger or move forward only as the scene naturally calls for it.";
+    "Write a sharp, natural reply: 2-4 sentences total. Keep it brief on short turns instead of padding into a monologue.";
   const fullLine =
-    "Write an immersive, vivid reply: 6-9 sentences total. Let the moment breathe with sensory detail and honest emotional weight, staying right in the scene or progressing only when it fits.";
+    "Write an immersive, vivid reply: 5-8 sentences total. Let the moment breathe with concrete detail and honest emotional weight, staying right in the scene or progressing only when it fits.";
 
   const makeSys = (line) =>
     [
