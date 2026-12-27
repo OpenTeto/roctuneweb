@@ -67,7 +67,7 @@ import {
   normalizeTier,
   type UserTierSnapshot,
 } from "../lib/tiers/config";
-import { isOnline, startConnectivityWatch, subscribeConnectivity } from "../lib/net";
+import { isOnline, startConnectivityWatch, stopConnectivityWatch, subscribeConnectivity } from "../lib/net";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -177,6 +177,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubscribe();
       appStateSub.remove();
+      stopConnectivityWatch();
     };
   }, []);
 

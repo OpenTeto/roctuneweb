@@ -62,6 +62,8 @@ export async function refreshConnectivity(): Promise<boolean> {
 }
 
 let started = false;
+let connectivityInterval: ReturnType<typeof setInterval> | undefined;
+let appStateSubscription: ReturnType<typeof AppState.addEventListener> | undefined;
 
 /** Starts the network poll + foreground listener. Safe to call more than once. */
 export function startConnectivityWatch(): void {
@@ -70,16 +72,24 @@ export function startConnectivityWatch(): void {
 
   void refreshConnectivity();
 
-  const interval = setInterval(() => {
+  connectivityInterval = setInterval(() => {
     if (!foreground) return;
     void refreshConnectivity();
   }, 15_000);
 
   // Keep the interval referenced; the app process exits with the JS runtime.
-  void interval;
-
-  AppState.addEventListener("change", (status: AppStateStatus) => {
+  appStateSubscription = AppState.addEventListener("change", (status: AppStateStatus) => {
     foreground = status === "active";
     if (foreground) void refreshConnectivity();
   });
+}
+
+/** Stops the singleton watcher when its owning provider unmounts. */
+export function stopConnectivityWatch(): void {
+  if (!started) return;
+  started = false;
+  if (connectivityInterval) clearInterval(connectivityInterval);
+  connectivityInterval = undefined;
+  appStateSubscription?.remove();
+  appStateSubscription = undefined;
 }

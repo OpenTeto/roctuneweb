@@ -41,6 +41,12 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const userUid = a.user?.uid;
   const chatId = chat?.id;
+  const mountedRef = useRef(true);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; streamAbortRef.current?.abort(); };
+  }, []);
   useEffect(() => {
     if (!id || !userUid) return;
     let live = true;
