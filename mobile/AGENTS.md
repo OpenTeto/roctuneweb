@@ -81,3 +81,82 @@ If an Expo tool, skill, or doc leaves you guessing, forces a workaround, or give
 Never include secrets or personal data. Show the user the message and get their consent before sending. If they decline, do not ask again this session.
 
 <!-- END EXPO AGENT CLI MANAGED BLOCK -->
+
+---
+
+# Norys Mobile — project living doc
+
+This is the mobile client for **Norys** (repo `OpenTeto/roctuneweb`, branch `feat/mobile-app`).
+It shares the same self-hosted Appwrite project/tables as the web app and calls the web
+`/api/*` routes for all LLM, chat and tier logic. See `HANDOFF.md` for the full current state.
+
+## Status
+
+- Done: Phase 1 (scaffold + data layer) and Phase 2 (auth + realtime `AppContext`). `npx tsc --noEmit`
+  is clean.
+- Not started: Phase 3 (design system), Phase 4 (screens — all tabs and `chat/[id]` are
+  placeholders), Phase 5 (polish).
+- Screens live in `src/app/` (Expo Router). Non-route UI goes in `src/components/` (create it).
+
+## Environment (`mobile/.env`, copied from `.env.example`)
+
+Only **public** values, inlined at bundle time:
+
+| var | purpose |
+| --- | --- |
+| `EXPO_PUBLIC_APPWRITE_ENDPOINT` | `https://appwrite.iloveteto.com/v1` |
+| `EXPO_PUBLIC_APPWRITE_PROJECT_ID` | Appwrite project (same as web) |
+| `EXPO_PUBLIC_APPWRITE_DATABASE_ID` | `rocturne` |
+| `EXPO_PUBLIC_NORYS_API_BASE` | web origin hosting `/api/*` (`https://norys.lol`) |
+
+**Never** put `OPENROUTER_API_KEY`, `APPWRITE_API_KEY`, payment secrets, or any token in the
+bundle — the app authenticates to web routes with a short-lived Appwrite JWT.
+
+## Structure
+
+```
+src/app/                 Expo Router routes (index = auth gate, (tabs)/*, chat/[id])
+src/screens/             full-screen views mounted by routes (LoginScreen today)
+src/state/AppContext.tsx AppProvider + useApp(): auth, table subscriptions, tier snapshot, actions
+src/lib/schema.ts        ported web data layer: types + Appwrite queries/subscriptions/mutations
+src/lib/appwrite/        RN Appwrite client (SecureStore bridge, JWT, auth, CORS-safe fetch)
+src/lib/llm/             ported config + SSE consumer
+src/lib/tiers/config.ts  ported tier policies/snapshots
+src/lib/chat/            npcAvatars, speakerColors
+src/lib/discover/        catalog
+src/theme/tokens.ts      design tokens (colors, spacing, radii, typography, motion, layout)
+src/config.ts            EXPO_PUBLIC_* reader + apiUrl()
+middleware.ts (repo root) CORS + OPTIONS for /api/* — do not duplicate per-route CORS
+```
+
+## Rules specific to mobile
+
+- **All network goes through web `/api/*`** (`/api/llm/*`, `/api/chats/*`, `/api/account/*`) using
+  `fetchWithAppwriteAuth` (or `fetchWithAppwriteAuthStream` for the SSE chat stream — it uses
+  `expo/fetch` because RN's global fetch can't stream). Never call OpenRouter or Appwrite with
+  server keys from the app.
+- **Do not edit web `src/`**; the only web-side change is the root `middleware.ts` CORS layer.
+  Do not touch payments.
+- **Auth**: email + guest exist; Google sign-in is stubbed (`isGoogleSignInAvailable() === false`)
+  until native OAuth clients are configured in the Appwrite console.
+- **Tokens**: use `src/theme/tokens.ts`. `radii` has `row/input/bubble/bubbleTail/card/
+  cardLarge/sheet/pill/full` (no `sm`/`md`); fonts are the family names in `typography`
+  (Plus Jakarta Sans / Lora / JetBrains Mono).
+- **Version-control hygiene**: stay on `feat/mobile-app`, never commit `node_modules`/`.expo`/
+  `.env`, never `git push --force`.
+- **After every phase**: `npx tsc --noEmit` in `mobile/` must pass before proceeding; commit a
+  working slice rather than leaving the tree broken.
+- Add packages with `npx @expo/agent-cli install <pkg>`; verify Expo Go compatibility with
+  `npx @expo/agent-cli status` (current deps are all Expo Go-compatible).
+
+## Running it (Expo Go on a real device)
+
+```bash
+cd mobile
+cp .env.example .env
+npm install
+npm run start:lan     # or: npx expo start
+```
+
+Scan the QR in Expo Go (same Wi-Fi; `npx expo start --tunnel` if isolated). `npm start` uses
+`--localhost` and won't reach a phone — use `start:lan`.
