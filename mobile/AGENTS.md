@@ -92,8 +92,8 @@ It shares the same self-hosted Appwrite project/tables as the web app and calls 
 
 ## Status
 
-- Done: Phases 1–5 (Expo scaffold/data/auth; reusable iOS-dark UI kit; five real tabs and streaming chat; loading/empty/error states, haptics, keyboard/safe-area handling, norys:// links, preview EAS config). `npx tsc --noEmit` is clean.
-- Remaining: device smoke testing; character editor/AI generation, swipe gestures, and prompt parity automation are not shipped. See `HANDOFF.md` §11 and phases 6–8.
+- Done: Phases 1–8 (Expo scaffold/data/auth, chat/Inspector + LiveMind, TXT/HTML export, pinned memories, chat overrides and persisted offline retry queue, gated server-side mobile Shinobi signal, prompt parity assertion, EAS/Google setup documentation). Check `HANDOFF.md` for verification and remaining release gates.
+- Remaining: device/E2E smoke testing, secure attestation (the launch header is spoofable), swipe/regenerate/fork UI and richer character editing. No EAS project or Google OAuth credentials have been configured.
 - Screens live in `src/app/` (Expo Router). Non-route UI goes in `src/components/` (create it).
 
 ## Environment (`mobile/.env`, copied from `.env.example`)

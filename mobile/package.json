@@ -47,7 +47,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:apk": "cd android && ./gradlew assembleRelease",
-    "update": "eas update --branch production --message \"Norys update\""
+    "update": "eas update --branch production --message \"Norys update\"",
+    "lint": "expo lint"
   },
   "private": true
 }

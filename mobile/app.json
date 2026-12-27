@@ -40,9 +40,13 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
-    "runtimeVersion": { "policy": "appVersion" },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "extra": {
-      "eas": { "projectId": "00000000-0000-0000-0000-000000000000" },
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      },
       "easProjectSetupTodo": "Replace placeholder projectId after `eas init` before publishing builds or OTA updates."
     },
     "plugins": [
@@ -57,7 +61,8 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "reactCompiler": false

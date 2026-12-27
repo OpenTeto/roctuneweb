@@ -30,6 +30,18 @@ export interface EntitlementRecord {
   updatedAt: number;
 }
 
+/**
+ * Launch-only mobile grant gate. This header is spoofable by any HTTP client,
+ * not an attestation; we accept that product tradeoff while gated by an
+ * explicit server env flag. The JWT still authenticates the user, and the
+ * client never chooses its tier. Replace with verified attestation before
+ * treating the signal as a security boundary.
+ */
+export function hasMobileTierGrant(req: Request): boolean {
+  return process.env.NORYS_MOBILE_TIER_GRANT === "1" &&
+    req.headers.get("X-Norys-Client")?.trim().toLowerCase() === "expo";
+}
+
 function rowToEntitlement(row: ServerRow, fallbackUid: string): EntitlementRecord {
   return {
     userId: typeof row.userId === "string" && row.userId ? row.userId : fallbackUid,
@@ -93,10 +105,11 @@ export async function getOrInitEntitlement(
 }
 
 export async function getUserTierSnapshot(
-  userId: string
+  userId: string,
+  mobileGrant = false
 ): Promise<UserTierSnapshot> {
   const record = await getOrInitEntitlement(userId);
-  if (isUnlimitedOwnerUid(userId)) {
+  if (isUnlimitedOwnerUid(userId) || mobileGrant) {
     return computeQuotaSnapshot(
       {
         ...record,
@@ -171,17 +184,19 @@ export type ConsumeQuotaResult =
     };
 
 export async function checkAndConsumeChatQuota(
-  userId: string
+  userId: string,
+  mobileGrant = false
 ): Promise<ConsumeQuotaResult> {
   const record = await getOrInitEntitlement(userId);
   const nowMs = Date.now();
   const isOwnerExempt = isUnlimitedOwnerUid(userId);
-  const effectiveTier = isOwnerExempt
+  const hasMobileGrant = mobileGrant;
+  const effectiveTier = isOwnerExempt || hasMobileGrant
     ? "shinobi"
     : resolveEffectiveTier(record.tier, record.tierExpiresAt, nowMs);
   const policy = TIER_POLICIES[effectiveTier];
   const snapshotBefore = computeQuotaSnapshot(
-    isOwnerExempt
+    isOwnerExempt || hasMobileGrant
       ? {
           ...record,
           tier: "shinobi",
@@ -261,7 +276,7 @@ export async function checkAndConsumeChatQuota(
   );
   const nextRecord = rowToEntitlement(updatedRow, userId);
   const snapshotAfter = computeQuotaSnapshot(
-    isOwnerExempt
+    isOwnerExempt || hasMobileGrant
       ? {
           ...nextRecord,
           tier: "shinobi",

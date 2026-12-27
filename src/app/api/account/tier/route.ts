@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getUserTierSnapshot,
+  hasMobileTierGrant,
   requireAuthenticatedUid,
 } from "@/lib/tiers/server";
 
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (auth instanceof Response) return auth;
 
   try {
-    const snapshot = await getUserTierSnapshot(auth);
+    const snapshot = await getUserTierSnapshot(auth, hasMobileTierGrant(req));
     return NextResponse.json(snapshot, {
       status: 200,
       headers: { "Cache-Control": "no-store" },

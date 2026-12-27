@@ -1,5 +1,5 @@
-# Mobile prompt parity — deferred automated check
+# Mobile prompt parity — automated check
 
 The mobile chat screen builds prompt messages with the ported `buildPromptMessages` from `src/lib/llm/config.ts`, the same pure prompt builder used by web. It also uses shared `normalizeRoleplayAsterisks` on streamed and persisted assistant text. Both platforms submit the resulting prompt to the same authenticated `/api/llm/chat` route, where tier policy remains server-enforced.
 
-An executable parity assertion is deferred: the repo has no mobile test runner, and maintaining a second fixture serializer for the web `ChatView`'s large state model would create brittle duplicate prompt logic. Recommended follow-up: export a web-side prompt builder seam and add a shared JSON fixture test (same character/persona/history/samplers; compare message role/content arrays) once phases 6+ extract the web chat logic. This is a documented gap, not a claim of byte-for-byte tested parity.
+Run `node --experimental-strip-types mobile/scripts/prompt-parity.mjs` from the repository root. It imports the actual web and mobile prompt builders, passes the same fixed character/persona/memory/history/sampler state, and asserts byte-equal serialized prompt messages. The two config modules are currently byte-identical; keep this check when changing either builder.

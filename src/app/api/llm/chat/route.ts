@@ -4,6 +4,7 @@ import { getLlmHeaders, getOpenRouterApiKey } from "@/lib/llm/server-config";
 import { enforceChatRequestForTier } from "@/lib/tiers/enforce";
 import {
   checkAndConsumeChatQuota,
+  hasMobileTierGrant,
   requireAuthenticatedUid,
 } from "@/lib/tiers/server";
 
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
 
   let quota;
   try {
-    quota = await checkAndConsumeChatQuota(uid);
+    quota = await checkAndConsumeChatQuota(uid, hasMobileTierGrant(req));
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Could not verify account quota.";

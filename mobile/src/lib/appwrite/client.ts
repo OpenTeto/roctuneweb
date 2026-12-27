@@ -310,6 +310,7 @@ export async function fetchWithAppwriteAuth(
   const buildInit = (jwt: string): RequestInit => {
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${jwt}`);
+    if (path.startsWith("/api/llm/")) headers.set("X-Norys-Client", "expo");
     return { ...init, headers };
   };
 
@@ -337,6 +338,7 @@ export async function fetchWithAppwriteAuthStream(
   const buildInit = (jwt: string) => {
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${jwt}`);
+    if (path.startsWith("/api/llm/")) headers.set("X-Norys-Client", "expo");
     return { ...init, headers, signal: init?.signal ?? undefined };
   };
 
