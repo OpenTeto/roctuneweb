@@ -114,7 +114,9 @@ export async function getUserTierSnapshot(
       {
         ...record,
         tier: "shinobi",
-        tierExpiresAt: record.tierExpiresAt ?? "2099-12-31T23:59:59.000Z",
+        tierExpiresAt: mobileGrant
+          ? "2099-12-31T23:59:59.000Z"
+          : record.tierExpiresAt ?? "2099-12-31T23:59:59.000Z",
       },
       Date.now()
     );
@@ -200,7 +202,9 @@ export async function checkAndConsumeChatQuota(
       ? {
           ...record,
           tier: "shinobi",
-          tierExpiresAt: record.tierExpiresAt ?? "2099-12-31T23:59:59.000Z",
+          tierExpiresAt: hasMobileGrant
+            ? "2099-12-31T23:59:59.000Z"
+            : record.tierExpiresAt ?? "2099-12-31T23:59:59.000Z",
         }
       : record,
     nowMs
@@ -280,7 +284,9 @@ export async function checkAndConsumeChatQuota(
       ? {
           ...nextRecord,
           tier: "shinobi",
-          tierExpiresAt: nextRecord.tierExpiresAt ?? "2099-12-31T23:59:59.000Z",
+          tierExpiresAt: hasMobileGrant
+            ? "2099-12-31T23:59:59.000Z"
+            : nextRecord.tierExpiresAt ?? "2099-12-31T23:59:59.000Z",
         }
       : nextRecord,
     nowMs
