@@ -13,11 +13,11 @@ import {
   fetchWithAppwriteAuth,
   getAppwriteRealtime,
   getAppwriteTablesDB,
-} from "@/lib/appwrite/client";
+} from "./appwrite/client";
 import {
   parseSideCharacterAvatarsJson,
   type SideCharacterAvatarMap,
-} from "@/lib/chat/npcAvatars";
+} from "./chat/npcAvatars";
 import {
   DEFAULT_SAMPLERS,
   EMPTY_LIVE_MIND_STATE,
@@ -27,7 +27,7 @@ import {
   serializeLiveMindState,
   type StyleOverride,
   type WritingStyle,
-} from "@/lib/llm/config";
+} from "./llm/config";
 
 function parseSideCharactersJson(raw: unknown): NpcProfile[] {
   if (typeof raw !== "string" || !raw.trim()) return [];

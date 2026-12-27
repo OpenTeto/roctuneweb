@@ -19,6 +19,7 @@ import {
   Realtime,
   TablesDB,
 } from "appwrite";
+import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { APPWRITE_DATABASE_ID, APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, apiUrl, isAppwriteConfigured } from "../../config";
 import { APPWRITE_TABLES } from "./tables";
@@ -319,6 +320,36 @@ export async function fetchWithAppwriteAuth(
     return fetch(url, buildInit(refreshed));
   }
   return res;
+}
+
+/**
+ * Streaming variant for `/api/llm/chat` (SSE). React Native's global `fetch`
+ * gives you a `ReadableStream` only through `expo/fetch` — the standard polyfill
+ * buffers the whole body first, which would break token-by-token streaming.
+ * Returns the expo FetchResponse (structurally compatible with `Response`).
+ */
+export async function fetchWithAppwriteAuthStream(
+  path: string,
+  init?: RequestInit
+): Promise<Response> {
+  const url = path.startsWith("http") ? path : apiUrl(path);
+
+  const buildInit = (jwt: string) => {
+    const headers = new Headers(init?.headers);
+    headers.set("Authorization", `Bearer ${jwt}`);
+    return { ...init, headers, signal: init?.signal ?? undefined };
+  };
+
+  const token = await getAppwriteJwt(false);
+  const res = await expoFetch(url, buildInit(token) as Parameters<typeof expoFetch>[1]);
+  if (res.status === 401) {
+    const refreshed = await getAppwriteJwt(true);
+    return (await expoFetch(
+      url,
+      buildInit(refreshed) as Parameters<typeof expoFetch>[1]
+    )) as unknown as Response;
+  }
+  return res as unknown as Response;
 }
 
 // ---------------------------------------------------------------------------

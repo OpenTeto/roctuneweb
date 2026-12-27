@@ -26,6 +26,7 @@ import {
 } from "@expo-google-fonts/jetbrains-mono";
 
 import { colors } from "../theme/tokens";
+import { AppProvider } from "../state/AppContext";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -60,8 +61,9 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.flex}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
-        <Stack
+        <AppProvider>
+          <StatusBar style="light" />
+          <Stack
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.black },
@@ -69,10 +71,11 @@ export default function RootLayout() {
             animationDuration: 260,
           }}
         >
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="chat/[id]" />
-        </Stack>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="chat/[id]" />
+          </Stack>
+        </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

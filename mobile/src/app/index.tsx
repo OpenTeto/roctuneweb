@@ -1,17 +1,31 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { Redirect } from "expo-router";
+
+import { useApp } from "../state/AppContext";
+import LoginScreen from "../screens/LoginScreen";
 import { colors, spacing, typography } from "../theme/tokens";
 
 /**
- * Phase-1 placeholder entry. Replaced by the auth-gated entry in Phase 2/3.
+ * Auth-gated entry: mirrors web `AuthGate` — boot → login → tabs.
  */
 export default function IndexScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.wordmark}>Norys</Text>
-      <Text style={styles.note}>Setting things up…</Text>
-    </View>
-  );
+  const { authStatus } = useApp();
+
+  if (authStatus === "booting") {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="small" color={colors.accent} />
+        <Text style={styles.note}>Connecting to Norys…</Text>
+      </View>
+    );
+  }
+
+  if (authStatus === "signedOut") {
+    return <LoginScreen />;
+  }
+
+  return <Redirect href="/(tabs)/chats" />;
 }
 
 const styles = StyleSheet.create({
@@ -20,13 +34,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.black,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
-  },
-  wordmark: {
-    color: colors.white,
-    fontFamily: typography.sansBold,
-    fontSize: 34,
-    letterSpacing: -1,
+    flexDirection: "row",
+    gap: spacing.md,
   },
   note: {
     color: colors.alabaster400,
