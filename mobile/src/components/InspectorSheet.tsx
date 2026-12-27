@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { useApp } from "../state/AppContext";
 import { AppText, Button, Card, Input, ListRow, SegmentedControl, Sheet } from "../ui";
+import { Slider } from "../ui/Slider";
 import { colors, typography } from "../theme/tokens";
 import { addChatMemory, deleteChatMemory, subscribeChatMemories, updateChatMemory, updateChatOverrides } from "../lib/schema";
 import type { ChatMemory, ChatSession } from "../lib/schema";
@@ -60,8 +61,11 @@ export function InspectorSheet({ visible, onClose, chat, character, messages, on
         <SegmentedControl value={chat.styleOverride} options={[{ value: "INHERIT", label: "Default" }, { value: "GROUNDED_MODERN", label: "Grounded" }, { value: "CINEMATIC", label: "Cinematic" }, { value: "CUSTOM", label: "Custom" }]} onChange={setStyle} />
         <AppText>Effective: {WRITING_STYLE_LABELS[effectiveStyle]}</AppText>
         <Button title={chat.useSamplerOverride ? "Disable chat sampler overrides" : "Use chat sampler overrides"} kind="secondary" onPress={() => void updateOverride({ useSamplerOverride: !chat.useSamplerOverride })} />
-        {[['temperature', chat.temperatureOverride, 0, 2], ['topP', chat.topPOverride, 0, 1], ['minP', chat.minPOverride, 0, 1], ['repetitionPenalty', chat.repetitionPenaltyOverride, 0.5, 2]].map(([key, value, min, max]) => <Input key={String(key)} label={`${key} (${min}–${max})`} keyboardType="decimal-pad" value={String(value)} editable={chat.useSamplerOverride} onChangeText={(v) => { const n = Number(v); if (Number.isFinite(n) && n >= Number(min) && n <= Number(max)) void updateOverride({ [key]: n }); }} />)}
-        <Input label="Max tokens" keyboardType="number-pad" value={String(chat.maxTokensOverride)} editable={chat.useSamplerOverride} onChangeText={(v) => { const n = Number(v); if (Number.isInteger(n) && n >= 1 && n <= 8192) void updateOverride({ maxTokensOverride: n }); }} />
+        <Slider label="Temperature" value={chat.temperatureOverride} minimumValue={0} maximumValue={2} step={0.01} disabled={!chat.useSamplerOverride} onSlidingComplete={(n) => void updateOverride({ temperatureOverride: n })} />
+        <Slider label="Top-p" value={chat.topPOverride} minimumValue={0} maximumValue={1} step={0.01} disabled={!chat.useSamplerOverride} onSlidingComplete={(n) => void updateOverride({ topPOverride: n })} />
+        <Slider label="Min-p" value={chat.minPOverride} minimumValue={0} maximumValue={1} step={0.01} disabled={!chat.useSamplerOverride} onSlidingComplete={(n) => void updateOverride({ minPOverride: n })} />
+        <Slider label="Repetition penalty" value={chat.repetitionPenaltyOverride} minimumValue={0.8} maximumValue={2} step={0.01} formatValue={(n) => n.toFixed(2)} disabled={!chat.useSamplerOverride} onSlidingComplete={(n) => void updateOverride({ repetitionPenaltyOverride: n })} />
+        <Slider label="Max tokens" value={chat.maxTokensOverride} minimumValue={64} maximumValue={4096} step={16} formatValue={(n) => String(Math.round(n))} disabled={!chat.useSamplerOverride} onSlidingComplete={(n) => void updateOverride({ maxTokensOverride: n })} />
       </> : null}
     </ScrollView>
   </View></Sheet>;
