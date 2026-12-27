@@ -1,299 +1,229 @@
-# Roctune Web - Agent Guide
+# Norys (roctuneweb) - Agent Guide
 
-This is a dual-platform AI roleplay application with a Next.js web studio and Expo mobile app. Both share Firestore for data sync and use an OpenAI-compatible LLM API for chat generation.
+**Norys** (norys.lol) is an AI roleplay/chat web app: character cards, personas, streaming multi-character roleplay, auto memory extraction, and paid tiers. Single-platform today: **Next.js web only**. A mobile app is planned (see [Mobile Plans](#mobile-plans)) but **does not exist in this repo yet**.
 
----
-
-## Platform Overview
-
-### Web (Next.js 15)
-- **Primary use**: Desktop-focused AI roleplay studio with live Firestore sync and 32K context
-- **Tech stack**: Next.js 15.2.0, React 19, TypeScript, Tailwind CSS
-- **Build commands**:
-  ```bash
-  npm run dev        # Start dev server (port 3000)
-  npm run build      # Production build (.next/)
-  npm start          # Production server
-  npm run lint       # ESLint with Next.js config
-  npm run typecheck  # TypeScript check (noEmit)
-  ```
-
-### Mobile (Expo/React Native)
-- **Primary use**: iOS/Android app for character creation and chat on the go
-- **Tech stack**: Expo SDK 58, React Native 0.88, React 19, TypeScript
-- **Build commands**:
-  ```bash
-  npx expo start          # Start dev server (Expo Go compatible)
-  npx expo run:android    # Android build/run
-  npx expo run:ios        # iOS build/run (requires Xcode or EAS)
-  npx tsc --noEmit        # Typecheck
-  npx expo-doctor         # Dependency diagnosis
-  ```
-
-For local Windows APK builds, follow `mobile/ANDROID_BUILD_WINDOWS.md`. It documents the short-path workaround and requires cleaning the SDK and build caches after producing the APK.
+> Last verified against the working tree: 2026-12-27. If you find a drift between this doc and the code, code wins — fix this doc.
 
 ---
 
-## Data Architecture
+## ⚠️ Legacy / dead artifacts (do NOT use)
 
-### Firestore Schema
+The repo still contains leftover files from the old Firebase era. Nothing in `src/` imports Firebase anymore.
 
-All collections live under `/users/{userId}` and are accessible only by the authenticated owner.
+| Artifact | Status |
+| --- | --- |
+| `firebase.json`, `firestore.rules`, `firestore.indexes.json` | Dead. Old Firestore config. Do not deploy with them. |
+| `src/lib/firebase/` | **Does not exist anymore.** Any doc mentioning it is stale. |
+| `UTILITY_MODEL_CASCADE` in `src/lib/llm/config.ts` | Dead export. Nobody imports it. (Planned cleanup: delete.) |
+| `mobile/` directory | Does not exist. Old AGENTS.md/Expo sections were fiction. |
+| `.env` examples referencing `FIREBASE_*` | Stale; real env vars listed below. |
 
-**Collections:**
-- `settings` - User preferences (active preset, writing style, active persona)
-- `presets` - OpenAI-compatible LLM API configurations (name, baseUrl, apiKey, modelId, samplers)
-- `characters` - Roleplay character cards (cardType, personality, backstory, appearance, scenario, avatar)
-- `personas` - User personas (user identity for placeholder substitution)
-- `chats` - Chat sessions with per-chat configuration overrides
-- `chats/{chatId}/messages` - Message history with swipes support
-- `chats/{chatId}/memories` - Permanent pinned memories (append-only)
-
-**Shared database ID**: `ai-studio-android-nocturne-7880c09c-1721-4752-8148-072bdc02da87`
-
-### LLM API
-
-**Provider**: Rase+ (https://rp.raseplus.com/v1)
-
-**Model**: `cydonia-24b-uncensored`
-
-**Writing Styles:**
-- `GROUNDED_MODERN` - Casual modern dialogue, concise paragraphs
-- `CINEMATIC` - Sensory-rich with atmospheric scene-setting
-- `CUSTOM` - User-provided system prompt
-
-**Key conventions:**
-- Actions/narration wrapped in `*asterisks*`
-- Dialogue wrapped in `"double quotes"`
-- Placeholders: `{{char}}`, `{{user}}`
+Real backend: **self-hosted Appwrite** (TablesDB + Auth + Realtime), infra at `192.168.1.9` (docker), Google OAuth traffic goes through a WARP tunnel (see `ERROR_CODES.md`).
 
 ---
 
-## Project Structure
+## Platform
 
-```
-roctuneweb/
-├── src/                     # Web app source
-│   ├── components/          # Shared React components
-│   │   ├── AuthGate.tsx     # Auth wrapper with loading/error states
-│   │   ├── DashboardShell   # Main layout shell
-│   │   ├── StudioView       # Character management view
-│   │   ├── PersonasView     # Persona management
-│   │   ├── ChatsView        # Chat history list
-│   │   ├── ChatView         # Active chat interface
-│   │   ├── CardEditorModal  # Character card editor modal
-│   │   └── ...
-│   ├── app/                 # Next.js app router
-│   │   ├── layout.tsx       # Root layout with fonts (Plus Jakarta, Lora, JetBrains Mono)
-│   │   ├── page.tsx         # Entry point with AuthGate wrapper
-│   │   ├── globals.css      # Tailwind imports + custom CSS vars
-│   │   └── api/llm/         # API routes for LLM operations
-│   │       ├── chat/route.ts        # Generate completions
-│   │       ├── generate/route.ts    # Alias for chat
-│   │       ├── models/route.ts      # Available models list
-│   │       ├── summarize/route.ts   # Summarize chat history
-│   │       ├── extract-memory/route.ts  # Extract memories from messages
-│   │       └── benchmark/route.ts   # LLM endpoint health check
-│   └── lib/
-│       ├── firebase/        # Firebase SDK setup and schema helpers
-│       │   ├── client.ts    # Auth/db initialization
-│       │   └── schema.ts    # SCHEMA_CONFIG, types, CRUD helpers
-│       └── llm/             # LLM utilities
-│           ├── config.ts    # LLM_CONFIG, DEFAULT_SAMPLERS, prompt builders
-│           ├── sse.ts       # Server-Sent Events client
-│           └── server-sse.ts# SSE wrapper for API routes
-├── mobile/                  # Expo mobile app
-│   ├── src/
-│   │   ├── components/      # Shared native components (AvatarBadge, FormattedText, etc.)
-│   │   ├── context/         # React contexts (AppContext is primary)
-│   │   ├── theme/           # Design tokens (colors, spacing, typography)
-│   │   └── lib/             # Firebase and LLM clients (mirrors web/lib/)
-│   ├── app/                 # Expo Router screens
-│   │   ├── _layout.tsx      # Root navigator with auth guards
-│   │   ├── (tabs)/          # Tab bar (index, characters, settings)
-│   │   ├── auth.tsx         # Authentication screen
-│   │   ├── chat/[id].tsx    # Chat detail screen
-│   │   ├── character-editor.tsx
-│   │   └── chat-memory.tsx
-│   ├── App.tsx              # Fallback entry (unused when using expo-router)
-│   ├── app.json             # Expo config with plugins and updates
-│   └── assets/              # Icons and splash images
-```
+### Web (Next.js 15, the only platform)
 
----
+- Next.js ^15.2, React 19, TypeScript (strict), Tailwind CSS 3, App Router.
+- Key deps: `appwrite` ^30, `motion` (framer), `@number-flow/react`, `lucide-react`, `qrcode`, shadcn-style primitives in `src/components/ui/`.
+- No test runner config; one test file on `node:test`.
 
-## Key Patterns
-
-### 1. Auth Flow
-
-- **Anonymous** and **email/password** sign-in supported
-- **Google Sign-In** via Firebase Auth (web client ID configured)
-- Auth guard redirects unauthenticated users to `/auth`
-- Data sync only starts after auth is ready
-
-### 2. Data Sync Pattern
-
-`AppContext` in mobile (similar structure in web) uses parallel subscriptions:
-
-```typescript
-// For each collection:
-subscribeCharacters(uid, onSnapshot, onError);
-subscribePresets(uid, onSnapshot, onError);
-// ... etc
-```
-
-- `dataReady` flag tracks when all collections have synced
-- Errors shown globally via `syncError` state
-
-### 3. Character Card Structure
-
-All text fields support `{{char}}` and `{{user}}` substitution:
-
-```typescript
-{
-  cardType: "CHARACTER" | "SCENARIO",
-  name, tagline, personality, backstory,
-  appearance, scenario, firstMessage,
-  exampleDialogues, tags, customRules,
-  avatarType: "DRAWABLE" | "BASE64" | "INITIALS",
-  avatarValue, avatarColorHex
-}
-```
-
-### 4. Chat Session Overrides
-
-Chats support per-session sampler overrides in addition to inherited preset settings:
-
-- `styleOverride`: `INHERIT` | `GROUNDED_MODERN` | `CINEMATIC` | `CUSTOM`
-- `temperatureOverride`, `topPOverride`, `minPOverride`, `repetitionPenaltyOverride`
-- `maxTokensOverride`
-- `authorsNote`, `memorySummary` for context
-
-### 5. Message Formatting
-
-**Streaming responses** are auto-formatted by `normalizeRoleplayAsterisks()`:
-
-```typescript
-// Input: "She smiles."Are you okay?"
-// Output: "*She smiles.* \"Are you okay?\""
-```
-
----
-
-## Environment Variables
-
-### Web (`.env.local.example`)
 ```bash
-NEXT_PUBLIC_FIREBASE_API_KEY=
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-NEXT_PUBLIC_FIREBASE_APP_ID=
-NEXT_PUBLIC_FIREBASE_DATABASE_ID=ai-studio-android-nocturne-7880c09c-1721-4752-8148-072bdc02da87
+npm run dev        # localhost:3000
+npm run build
+npm start
+npm run lint
+npm run typecheck  # tsc --noEmit
+node --test tests/ # tiers test (uses module.registerHooks, needs Node >= 22.15)
 ```
 
-### Mobile (`.env.example`)
+No CI/CD in-repo (no `.github/workflows`). Deployment is manual on the app host; Appwrite runs in docker on `192.168.1.9`.
+
+---
+
+## Data layer: Appwrite TablesDB
+
+All client access goes through `src/lib/appwrite/`:
+
+- `client.ts` — browser `Client`/`Account`/`TablesDB`/`Realtime` singletons; `isAppwriteConfigured()`; auth providers: **anonymous**, **email/password**, **Google OAuth**. `AppUser` shape has `provider: "anonymous" | "google" | "email"`.
+- `server.ts` — admin REST + **JWT verification**: client calls `account.createJWT()` and sends `Authorization: Bearer <jwt>`; server verifies via `X-Appwrite-JWT` and exposes `extractBearerJwt` / `verifyAppwriteJwtUser`.
+- `tables.ts` — table ids: `settings`, `presets`, `characters`, `personas`, `chats`, `messages`, `memories`, `entitlements`, `payments` (+ `waitlist`, used ad-hoc via REST in the waitlist route).
+- `schema.ts` (~1.7k lines) — the whole typed CRUD + realtime layer: `SCHEMA_CONFIG`-style row mapping, clamped writers, per-row permissions scoped to owner (`user:{uid}`), `subscribeCharacters/Personas/Chats/Presets/Settings/Memories`, `subscribeMessageRealtime`, `fetchMessagePage` / `fetchMessagesUpToOrder` (paginated history), `upsertUserSettings`, `saveCharacterCard`, swipe JSON (de)serialization, etc.
+
+Domain types (in `schema.ts`): `UserSettings`, `ApiPreset` (baseUrl/apiKey/modelId/samplers — legacy preset shape; chat generation does NOT trust client keys, see LLM), `CharacterCard` (cardType CHARACTER|SCENARIO, personality, backstory, appearance, scenario, firstMessage, exampleDialogues, customRules, sideCharacters/NPCs, avatarType DRAWABLE|BASE64|INITIALS + color), `UserPersona`, `ChatSession` (per-chat overrides incl. styleOverride + sampler overrides + authorsNote + memorySummary + liveState), `ChatMessage` (swipes[], activeSwipeIndex, role, order), `ChatMemory`.
+
+Realtime pattern: `subscribeTable()` wraps Appwrite Realtime channels + a local `notifyTable()` bus (write-your-own-invalidation), so optimistic writes reflect without waiting for the WS echo.
+
+---
+
+## LLM layer
+
+**Provider: OpenRouter** (`https://openrouter.ai/api/v1`). The Rase+ API mentioned in old docs is gone. Server headers set `HTTP-Referer: https://norys.lol`, `X-Title: Norys`. API key env: `OPENROUTER_API_KEY` (server-only; never ship keys to the client, and user-supplied preset keys are not used for generation anymore).
+
+### Models actually in use
+
+| Purpose | Model | Where |
+| --- | --- | --- |
+| Chat — free & kohai | `deepseek/deepseek-v4.1-flash-1214:floor` | `TIER_POLICIES` |
+| Chat — shinobi | `z-ai/glm-5.3-flash:floor` + reasoning `{enabled, effort:low, exclude:true}` | `TIER_POLICIES` |
+| Utility (everything non-chat) | `deepseek/deepseek-v4.1-flash-1214:floor`, reasoning OFF, temp 0.15, no fallback, returns `null` on any failure | `src/lib/llm/utility-client.ts` (`UTILITY_LLM_MODEL_ID`) |
+
+`UTILITY_MODEL_CASCADE` (gemma/qwen names) is **not used anywhere**. Per-model provider routing lives in `getProviderRoutingForModel()`.
+
+### Server API routes (all under auth, see Tiers)
+
+| Route | Function |
+| --- | --- |
+| `POST /api/llm/chat` (+`/generate` alias) | Main streaming chat proxy → OpenRouter SSE; consumes quota; tier enforcement applied server-side |
+| `POST /api/llm/summarize` | History summarization (utility model) |
+| `POST /api/llm/extract-memory` | Memory extraction (utility model) |
+| `POST /api/llm/sync-memory` | Combined memory + LiveMind state sync; tier-gated pinned mutations |
+| `POST /api/llm/generate-persona` | Idea → full persona JSON (utility model, jsonMode + JSON repair parsing) |
+| `GET /api/llm/models` | Model list |
+| `POST /api/llm/benchmark` | Endpoint health check |
+| `POST /api/chats/fork`, `POST /api/chats/delete` | Chat fork / cascade delete |
+| `GET/POST /api/account/tier` | Tier snapshot for client UI |
+| `/api/payments/create|status|callback|verify-crypto` | Payments (see below) |
+| `POST /api/waitlist` | Landing waitlist emails → Appwrite `waitlist` table (public, rate-limited) |
+
+### Prompt engineering (`src/lib/llm/config.ts`, ~1.9k lines)
+
+- `LLM_CONFIG` default model = shinobi model; kept as shared constants source.
+- Writing styles: `GROUNDED_MODERN`, `CINEMATIC`, `CUSTOM` (`WRITING_STYLE_PROMPTS`, `WRITING_STYLE_LABELS`). Prompts contain the 18+ adult-fiction framing block and group-scene formatting rules (`Name:` line prefixes + `Narrator:` lines).
+- `{{char}}` / `{{user}}` placeholder substitution across card fields (`substitutePlaceholders`).
+- Reply-length instructions: SHORT/MEDIUM/FULL + separate GROUP variants — `enforceChatRequestForTier` rewrites these per tier and clamps samplers/maxTokens/messages; it's the single choke point that makes tier limits real.
+- `normalizeRoleplayAsterisks()` fixes model formatting (`She smiles."ok?"` → `*She smiles.* "ok?"`).
+- **LiveMind** state (`LiveMindState`, `parse/serialize/formatLiveMindForPrompt`): per-character mental model synced post-chat by `/api/llm/sync-memory`, surfaced in the Inspector; max 6 side characters (`normalizeNpcProfiles`).
+- `estimateTokens()` heuristic drives context budgeting; `DEFAULT_SAMPLERS` (temp, minP, topP, repetitionPenalty, maxTokens, contextLimit 24576).
+- `ChatBubbleSegment` parsing + speaker theming in `src/lib/chat/speakerColors.ts` and NPC avatars in `src/lib/chat/npcAvatars.ts` (shared by web rendering & export).
+
+---
+
+## Tiers, quota, entitlements
+
+`src/lib/tiers/config.ts` — `TIER_POLICIES` is the source of truth, server-authoritative. Three tiers: **free / kohai / shinobi**.
+
+| Policy | free | kohai ($3.99 intro / $4.99) | shinobi ($12.99 / $14.99) |
+| --- | --- | --- | --- |
+| model | deepseek flash | deepseek flash | glm-5.3-flash + reasoning |
+| contextLimit | 4 096 | 12 288 | 32 768 |
+| dailyMessageLimit | 35 | 100 | 256 (hidden fair-use, `showUnlimited: true`) |
+| rateLimitPerMinute | – | – | 12 |
+| replyLength | short only | medium | short/medium/full |
+| maxReplyTokens | 280 | 520 | 4096 |
+| Inspector / memory | ✗ | ✓ (20 pinned) | ✓ (unlimited pinned) |
+| custom system prompt, advanced samplers | ✗ | ✗ | ✓ |
+
+Mechanics (`src/lib/tiers/server.ts`):
+- `entitlements` table row per uid (`getOrInitEntitlement`), `tier` + `tierExpiresAt`; `resolveEffectiveTier()` downgrades to free on expiry; `computeGrantExpiry()` extends from remaining time.
+- `checkAndConsumeChatQuota(uid)` — daily counter (UTC day string) + in-memory sliding-window rate limiter for shinobi (`pruneShinobiRates`). ⚠️ In-memory: resets on restart, not shared across instances.
+- `UNLIMITED_OWNER_UIDS` in `tiers/config.ts` hardcodes owner uid(s) to unlimited — keep in mind when testing as owner.
+- `getUserTierSnapshot()` returns `UserTierSnapshot` incl. `limits` snapshot for UI gating; UI never decides limits, only renders them.
+- `requireAuthenticatedUser/Uid(req)` — every LLM/chat/account route starts with this. Auth = `Bearer <Appwrite JWT>` from `account.createJWT()` on the client. **This is already mobile-friendly.**
+
+`ERROR_CODES.md` maps all `NOR-xxx` user-facing codes (36 in `src/lib/errors.ts`, incl. NOR-1xx auth/runbook entries referencing `docker logs appwrite` on 192.168.1.9 and WARP). New user-facing failures need a code + friendly message; raw details only to console `[Norys NOR-xxx]`.
+
+---
+
+## Payments (web-only, stays web-only for now)
+
+`src/lib/payments/`:
+- Plans (`config.ts`, server-authoritative — never trust client price/tier): `kohai_30`, `kohai_90`, `shinobi_30` (30/90-day durations, intro vs regular USD).
+- Methods: **card** via card2crypto-hosted checkout (`CARD_GATEWAY_BASE_URL`, default `https://api.card2crypto.org`) and **crypto USDC** on **Polygon** (native USDC) and **Base** (native + bridged USDC.e; contract allowlists in `USDC_NETWORKS`).
+- Flow: `create` (order row in `payments` table, checkout URL / on-chain address-in) → user pays → `callback` route with `?orderId&secret=` (`PAYMENT_CALLBACK_SECRET`) or manual `verify-crypto` (on-chain scan with `qrcode` shown for the wallet address) → `grantTier()` → `status` polls.
+- `src/lib/audio/paymentSounds.ts` — tiny WebAudio taps/chimes on the checkout UI (unlock on first gesture).
+
+**Rule:** any pricing/tier change = update `PAYMENT_PLANS` + `TIER_POLICIES` together; client gets snapshots only.
+
+---
+
+## UI / design language
+
+The whole product is styled like an **iOS-dark system app** (despite "Norys/ninja" branding):
+
+- Palette (`tailwind.config.ts`): `obsidian` 950-500 (pure black → `#1C1C1E` → `#2C2C2E` surfaces), `alabaster` text (`#FFF` / `#EBEBF5` / `#A1A1AA` / `#8E8E93`), accent `amberaccent` is actually **Apple system blue `#0A84FF`** (300/400/500 tints) — name is historical, value is blue.
+- Fonts (`layout.tsx`): Plus Jakarta Sans (`--font-sans`, UI), **Lora serif (`--font-serif`, story/roleplay prose)**, JetBrains Mono (`--font-mono`, counters/quota).
+- Motion: iOS spring curves as CSS vars (`--ios-spring: cubic-bezier(0.32,0.72,0,1)` etc.) and ~40 `ios-*` utility classes in `globals.css` (glass panels/bars/popovers, drawer-left/right, bubble/dialogue-bubble-in, action-in, quota-tick...). Use these instead of inventing new animations inside the app shell.
+- Components: `IosSegmentedControl`, `IosConfirmDialog`, `ios-row-press`, NumberFlow animated counters, AvatarBadge (drawable/base64/initials, color hex resolution).
+- Landing (`/about` → `AboutExperience`): separate marketing language — CinematicHero, ScrollCinemaTheatre, WaveStoryCinema, StoryWorldsAndFinale, big custom canvas backgrounds (`RainWindowCanvas`, `FooterAuroraCanvas`, `StoryLightFieldCanvas`, `ui/orbit-cards-hero`, `ui/card-deal`, `ui/scroll-gradient-reveal`) + waitlist modal. This surface is decorative-only; don't reuse app-shell iOS idioms there or vice versa.
+
+### App shell
+
+`DashboardShell` owns client-side tabs (`ActiveTab`): **chat · chats · discover · studio (Characters) · personas · account**, sidebar on desktop + hamburger on mobile-web. Auth via `AuthGate`. Views: `ChatView` (~100KB monolith — streaming, swipes left/right, regenerate/continue, fork, memory UI, composer), `ChatsView`, `DiscoverView` + `lib/discover/catalog.ts` (**28 curated 18+ starter scenarios**, 12 categories: Girls Night, Group, Roommates, Slice of Life, Comedy, Drama, Fantasy, Sci-Fi, Mystery, Workplace...), `StudioView` + `CardEditorModal` (character CRUD incl. NPC editor), `PersonasView` + `PersonaPickerPopover`, `InspectorPanel` (~96KB, shinobi-only; tabs Memory/Characters/Style; quota meter + upgrade CTA), `AccountView` (profile, Google linking, tier snapshot), `SubscribeView`/`TierUpgradeModal`/`PaymentCheckoutPanel` (web-only money UI).
+
+⚠️ `ChatView` and `InspectorPanel` are huge single files — extract subcomponents when touching them; don't grow them further.
+
+Chat rendering: `ChatMessageSegments` (speaker-colored bubbles, NPC avatars, inline dialogue highlight) shared with `lib/export/chatExport.ts` (txt/HTML export, date-tagged, speaker styles).
+
+---
+
+## Environment variables (real list)
+
 ```bash
-EXPO_PUBLIC_FIREBASE_API_KEY=
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=
-EXPO_PUBLIC_FIREBASE_PROJECT_ID=
-EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=
-EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-EXPO_PUBLIC_FIREBASE_APP_ID=
-EXPO_PUBLIC_FIREBASE_DATABASE_ID=ai-studio-android-nocturne-7880c09c-1721-4752-8148-072bdc02da87
-EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=
-EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=
+# Appwrite (client+baked into bundle, project id is public)
+NEXT_PUBLIC_APPWRITE_ENDPOINT=
+NEXT_PUBLIC_APPWRITE_PROJECT_ID=
+NEXT_PUBLIC_APPWRITE_DATABASE_ID=rocturne      # default in client.ts
+NEXT_PUBLIC_APP_URL=https://norys.lol
+
+# Server-only secrets
+APPWRITE_API_KEY=                # admin REST (server.ts, waitlist)
+OPENROUTER_API_KEY=              # all LLM calls
+PAYMENT_CALLBACK_SECRET=         # payment callback
+MERCHANT_WALLET_ADDRESS=         # USDC receive address (polygon+base)
+CARD_GATEWAY_BASE_URL=           # default https://api.card2crypto.org
 ```
+
+There is no checked-in `.env.example`; keep this list in sync here when adding vars. **Never log secret values.**
 
 ---
 
 ## Gotchas
 
-### 1. Expo SDK Changes
-Expo ships breaking changes every SDK release. Before adding/modifying Expo APIs:
-1. Check `expo` version in `mobile/package.json`
-2. Fetch docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. Read `https://docs.expo.dev/llms.txt` for LLM corrections
-
-### 2. Native Directories
-- `ios/` and `android/` are **generated** (Continuous Native Generation)
-- Never edit them directly—configure via `app.json` and config plugins
-- After adding native modules, run `npx expo run:ios|android` or EAS build
-
-### 3. Firebase Database ID
-Both web and mobile use the **same Firestore database ID** for cross-platform sync.
-
-### 4. Package Manager
-Use `npx expo install <package>` instead of npm/yarn/pnpm add to resolve SDK-compatible versions.
-
-### 5. TypeScript Strict Mode
-Both projects use `strict: true`. Pay attention to:
-- Explicit `undefined` handling
-- Non-nullable types by default
-- Module resolution via `bundler` (Next) and Expo's base config
+1. **JWT flow**: client mints `account.createJWT()` (short-lived) per request as Bearer — if you add routes, use `requireAuthenticatedUid(req)`; there are no cookies/sessions on API routes.
+2. **Tier truth is server-side.** `enforceChatRequestForTier` rewrites prompt/samplers/model; snapshots only inform the UI. A client hack cannot upgrade you.
+3. Utility LLM returns `null` silently on failure — callers must handle "no memory extracted / no persona generated" gracefully (that's intentional degradation, not a bug to "fix" by throwing).
+4. `UNLIMITED_OWNER_UIDS` gives the owner unlimited quota — daily-limit testing needs a non-owner account.
+5. Rate limiting is per-process in-memory. Multiple Next.js instances ⇒ multiply limits.
+6. Message history is paginated (`fetchMessagePage`); don't add whole-collection loads for chats — `messages` grows fast.
+7. Swipes are stored as JSON string on the message row (`parseSwipesJson` clamps). Keep ChatView's debounced swipe-save (timers ref) intact.
+8. Payment verification must stay server-side (`verify.ts` scans on-chain; callback compares against `PAYMENT_PLANS` amounts). Never grant from client payloads.
+9. `node --test tests/tiers.test.mjs` needs Node ≥ 22.15 (`module.registerHooks`); on older Node it skips via feature-check — don't "fix" that guard.
+10. Firestore/firebase config files are dead weight (kept for reference); ignore, and never "restore" Firebase imports.
 
 ---
 
 ## Testing
 
-Run lint and typecheck before declaring tasks done:
-
-```bash
-# Web
-npm run lint
-npm run typecheck
-
-# Mobile
-npx expo lint      # if configured
-npx tsc --noEmit
-```
+Before declaring done: `npm run lint && npm run typecheck && node --test tests/`. No component tests exist; UI changes are verified manually (`npm run dev`, logged-in desktop + narrow viewport, since the shell is responsive).
 
 ---
 
-## Deployment
+## Mobile Plans (not implemented — plan-of-record as of 2026-12-27)
 
-### Web (Firebase Hosting)
-- `firebase deploy` from project root
-- Next.js output goes to `.next/`
-- Environment variables injected at build time
-
-### Mobile (EAS)
-```bash
-# Build and submit to stores
-eas build --profile production
-eas submit
-
-# Over-the-air updates
-eas update --branch production
-```
-
-Use `bunx eas-cli <command>` in Bun projects.
+- Stack: **Expo (SDK 58+) + expo-router + TypeScript**, reuse the `appwrite` JS SDK and eventually port `src/lib/appwrite/schema.ts` (framework-agnostic).
+- Backend: same Appwrite project/tables → sessions sync for free; Appwrite Realtime works in RN.
+- LLM: reuse this web app's `/api/llm/*` as the API (Bearer JWT already supported — no cookie work needed). Add CORS for the Expo origin/scheme. Never embed `OPENROUTER_API_KEY`.
+- **Payments: none in-app at launch.** Signed-in mobile users get the top tier (**shinobi**) granted **server-side** — implement as a flag inside `getUserTierSnapshot`/`resolveEffectiveTier` keyed by a trusted mobile signal (e.g. verified header or separate Appwrite project/platform claim). Client must not self-declare "I'm mobile". Buying stays on web (norys.lol), where Play billing policy is not triggered.
+- v1 scope: auth (anon/email/google) + chat (swipes/regenerate/fork) + discover catalog + characters + personas. Inspector/LiveMind/export = v2.
+- Don't port `ChatView.tsx` 1:1 — split chat UI into shared subcomponents first or it won't fit RN primitives.
+- Before adding any Expo/native API, check the pinned SDK docs (`https://docs.expo.dev/versions/v<sdk>.0.0/`); `ios/`/`android/` are CNG-generated, configure via `app.json` + plugins.
 
 ---
 
-## Common Tasks
+## Common tasks
 
-### Add a new LLM API endpoint
-1. Update `mobile/src/lib/llm/config.ts` and `src/lib/llm/config.ts`
-2. Add preset to Firestore for user customization
-3. Update `WRITING_STYLE_PROMPTS` if adding new style templates
+- **Add/adjust a tier feature**: `TIER_POLICIES` (policy field) → `enforceChatRequestForTier` (server enforcement) → `TierLimitsSnapshot`/UI gating. All three, always.
+- **Add an LLM route**: copy an existing route shape: `requireAuthenticatedUid` → quota/tier check → OpenRouter or `callUtilityLLM` → SSE or JSON → `NOR-xxx` error on failure.
+- **Add an Appwrite table**: id in `tables.ts` → row permissions owner-only in `schema.ts` writer + subscribe fn → register in UI subscription fan-out.
+- **Add a Discover scenario**: append `DiscoverEntry` in `lib/discover/catalog.ts` (keep `adult 18+`, voice-contrast, clean multi-char dynamics).
+- **User-facing errors**: pick/define a `NOR-xxx` in `src/lib/errors.ts` + document in `ERROR_CODES.md`.
 
-### Add a new Firebase collection
-1. Define schema in `SCHEMA_CONFIG` (field lists, paths)
-2. Add validator function in `firestore.rules`
-3. Create CRUD helpers in `lib/firebase/schema.ts`
-
-### Add a new UI component
-- Web components live in `src/components/`
-- Mobile shared components in `mobile/src/components/`
-- Keep prop types consistent across platforms
-
----
-
-## Useful Resources
+## Resources
 
 - Next.js: https://nextjs.org/docs
-- Expo SDK 58: https://docs.expo.dev/versions/v58.0.0/
-- Firestore Security Rules: https://firebase.google.com/docs/firestore/security/get-started
-- Rase+ API: https://rp.raseplus.com/docs
+- Appwrite TablesDB + Realtime (JS SDK v30): https://appwrite.io/docs
+- OpenRouter: https://openrouter.ai/docs
+- Expo (when mobile starts): https://docs.expo.dev/versions/v58.0.0/
