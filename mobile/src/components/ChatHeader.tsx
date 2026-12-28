@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { CharacterCard } from "../lib/schema";
 import type { UserTierSnapshot } from "../lib/tiers/config";
@@ -20,6 +20,8 @@ export function ChatHeader({
   breakdown,
   onBack,
   onShowCharacter,
+  onRename,
+  onDelete,
   onExport,
   onInspector,
 }: {
@@ -29,6 +31,8 @@ export function ChatHeader({
   breakdown: ContextBreakdown | null;
   onBack: () => void;
   onShowCharacter: () => void;
+  onRename: () => void;
+  onDelete: () => void;
   onExport: () => void;
   onInspector: () => void;
 }) {
@@ -44,6 +48,16 @@ export function ChatHeader({
           ? colors.warning
           : colors.alabaster200;
 
+  // Mirrors web ChatView's session menu semantics (rename / delete) using the
+  // same native action sheet pattern as message actions.
+  const onTitleActions = () => {
+    Alert.alert(title, undefined, [
+      { text: "Rename chat", onPress: onRename },
+      { text: "Delete chat", style: "destructive", onPress: onDelete },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
   return (
     <View style={styles.wrap}>
       <View style={styles.bar}>
@@ -53,14 +67,24 @@ export function ChatHeader({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Show character ${character.name}`}
+          accessibilityHint="Opens the character tab"
           onPress={onShowCharacter}
-          style={styles.identity}
+          style={styles.avatarButton}
         >
           <Avatar character={character} size="sm" />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Chat actions for ${title}`}
+          accessibilityHint="Rename or delete this chat"
+          onPress={onTitleActions}
+          style={styles.identity}
+        >
           <View style={styles.identityText}>
             <Text numberOfLines={1} style={styles.name}>{character.name}</Text>
             <Text numberOfLines={1} style={styles.title}>{title}</Text>
           </View>
+          <Ionicons name="ellipsis-horizontal" size={15} color={colors.alabaster400} />
         </Pressable>
         <View style={styles.controls}>
           <View style={styles.tierBadge}>
@@ -115,7 +139,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.hairlineStrong,
   },
-  identity: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9 },
+  avatarButton: { flexShrink: 0 },
+  identity: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 4 },
   identityText: { flex: 1, minWidth: 0 },
   name: { color: colors.white, fontFamily: typography.sansSemiBold, fontSize: 14 },
   title: { color: colors.alabaster400, fontFamily: typography.sans, fontSize: 11, marginTop: 1 },
