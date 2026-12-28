@@ -265,6 +265,6 @@ export default function ChatScreen() {
       {!nearLatest && <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest message" onPress={jumpToLatest} style={{ position: "absolute", right: 18, bottom: 76, zIndex: 2, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong }}><Text style={{ color: colors.alabaster200, fontSize: 12 }}>↓ Latest</Text></Pressable>}
       <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} onStop={handleStop} persona={a.activePersona?.name || "User"} presets={a.presets.map((p) => p.name)} activePresetId={a.activePreset?.name} onPersona={choosePersona} onPreset={choosePreset} />
     </View>
-    <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} />
+    <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} breakdown={contextBreakdown} />
   </KeyboardAvoidingView>;
 }

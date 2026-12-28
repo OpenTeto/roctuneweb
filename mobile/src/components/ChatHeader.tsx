@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { CharacterCard } from "../lib/schema";
 import type { UserTierSnapshot } from "../lib/tiers/config";
 import type { ContextBreakdown } from "../lib/llm/config";
+import { ContextTokenMeter } from "./ContextTokenMeter";
 import { Avatar } from "../ui";
 import { colors, radii, typography } from "../theme/tokens";
 
@@ -42,19 +43,6 @@ export function ChatHeader({
         : dailyLimit > 0 && remaining / dailyLimit <= 0.2
           ? colors.warning
           : colors.alabaster200;
-
-  const total = breakdown?.totalTokens ?? 0;
-  const limit = breakdown?.contextLimit ?? 0;
-  const usableBudget = Math.max(1, limit - (breakdown?.reserveTokens ?? 0));
-  const usageRatio = breakdown ? total / usableBudget : 0;
-  const meterColor =
-    usageRatio >= 0.95
-      ? colors.danger
-      : usageRatio >= 0.9
-        ? colors.warning
-        : colors.alabaster400;
-  const compact = (n: number) =>
-    n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n);
 
   return (
     <View style={styles.wrap}>
@@ -107,12 +95,7 @@ export function ChatHeader({
       </View>
       {breakdown ? (
         <View style={styles.meterRow}>
-          <Text
-            accessibilityLabel={`Context ${total} of ${limit} tokens used`}
-            style={[styles.meter, { color: meterColor }]}
-          >
-            ≈{compact(total)} / {compact(limit)}
-          </Text>
+          <ContextTokenMeter breakdown={breakdown} />
         </View>
       ) : null}
     </View>
@@ -160,5 +143,4 @@ const styles = StyleSheet.create({
   inspectorButton: { flexDirection: "row", alignItems: "flex-start" },
   lock: { marginLeft: -4, marginTop: 1 },
   meterRow: { alignItems: "flex-end", paddingRight: 6 },
-  meter: { fontFamily: typography.mono, fontSize: 9.5 },
 });

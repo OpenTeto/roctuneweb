@@ -8,8 +8,9 @@ import { colors, typography } from "../theme/tokens";
 import { addChatMemory, deleteChatMemory, subscribeChatMemories, updateChatMemory, updateChatOverrides } from "../lib/schema";
 import type { ChatMemory, ChatSession } from "../lib/schema";
 import { WRITING_STYLE_LABELS, type StyleOverride } from "../lib/llm/config";
+import { ContextTokenMeter } from "./ContextTokenMeter";
 
-export function InspectorSheet({ visible, onClose, chat, character, messages, onSync }: {
+export function InspectorSheet({ visible, onClose, chat, character, messages, onSync, breakdown }: { breakdown?: import("../lib/llm/config").ContextBreakdown | null;
   visible: boolean; onClose: () => void; chat: ChatSession; character: { name: string; personality?: string; backstory?: string; appearance?: string } | null;
   messages: Array<{ role: "USER" | "ASSISTANT"; content: string }>; onSync: () => Promise<void>;
 }) {
@@ -47,7 +48,7 @@ export function InspectorSheet({ visible, onClose, chat, character, messages, on
   const setStyle = (style: StyleOverride) => { void updateOverride({ styleOverride: style }); };
   const effectiveStyle = chat.styleOverride === "INHERIT" ? (app.settings?.writingStyle ?? "GROUNDED_MODERN") : chat.styleOverride;
   return <Sheet visible={visible} onClose={onClose}><View style={{ gap: 13, maxHeight: "88%" }}>
-    <View><Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 20 }}>Inspector</Text><AppText variant="mono">{memories.length} pinned · {messages.length} msgs · ~{messages.reduce((n, m) => n + Math.ceil(m.content.length / 4), 0)} tokens</AppText></View>
+    <View><Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 20 }}>Inspector</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><AppText variant="mono">{memories.length} pinned · {messages.length} msgs</AppText>{breakdown ? <ContextTokenMeter breakdown={breakdown} /> : null}</View></View>
     <SegmentedControl value={tab} options={[{ value: "memory", label: "Memory" }, { value: "character", label: "Character" }, { value: "style", label: "Style" }]} onChange={setTab} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 20 }}>
       {tab === "memory" ? <>
