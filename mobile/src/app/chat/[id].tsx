@@ -7,7 +7,7 @@ import { Input, Button, Avatar, AppText, ErrorNotice, SkeletonRows } from "../..
 import { colors, typography } from "../../theme/tokens";
 import { fetchMessagePage, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage } from "../../lib/schema";
 import type { ChatMessage, ChatMemory } from "../../lib/schema";
-import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks } from "../../lib/llm/config";
+import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, splitIntoChatSegments } from "../../lib/llm/config";
 import { fetchWithAppwriteAuth, fetchWithAppwriteAuthStream } from "../../lib/appwrite/client";
 import { consumeChatSSE } from "../../lib/llm/sse";
 import { InspectorSheet } from "../../components/InspectorSheet";
@@ -16,11 +16,16 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { ChatMessageSegments } from "../../components/ChatMessageSegments";
+import { radii } from "../../theme/tokens";
 
-const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }: { item: ChatMessage; text: string; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
+const MessageRow = memo(function MessageRow({ item, text, mainName, sideAvatars, onLongPress, onSwipe }: { item: ChatMessage; text: string; mainName: string; sideAvatars?: Record<string, string>; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
   const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
+  const isUser = item.role === "USER";
+  const segments = splitIntoChatSegments(text, isUser, { mainCharacterName: mainName });
   return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow]} {...swipePan.panHandlers}>
-    <View style={[styles.bubble, { backgroundColor: item.role === "USER" ? colors.userBubble : colors.assistantBubble }]}><Text onLongPress={() => onLongPress(item)}><AppText variant={item.role === "ASSISTANT" ? "prose" : "body"}>{text}</AppText></Text></View>
+    {!isUser && <Text style={styles.speakerLabel}>{mainName}</Text>}
+    <Pressable onLongPress={() => onLongPress(item)} delayLongPress={360} style={{ width: "100%" }}><ChatMessageSegments segments={segments} isUser={isUser} mainName={mainName} sideAvatars={sideAvatars} /></Pressable>
     <Text style={styles.meta}>{new Date(item.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {text.trim()?Math.ceil(text.trim().split(/\\s+/).length*1.35):0} tok</Text>
     {item.role === "ASSISTANT" && item.swipes.length > 1 && <Text style={styles.swipeHint}>{item.activeSwipeIndex + 1} / {item.swipes.length} · swipe</Text>}
   </View>;
@@ -29,7 +34,7 @@ const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, onSend }
   const scale=useSharedValue(1);const pressStyle=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));const count=draft.length;return <View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex:  1, maxHeight: 130 }} onSubmitEditing={onSend} />{count>180&&<Text style={styles.charCount}>{count}</Text>}<Pressable disabled={!draft.trim()||busy} onPress={onSend} onPressIn={()=>{scale.value=withSpring(.94)}} onPressOut={()=>{scale.value=withSpring(1)}}><Animated.View style={[styles.sendButton,pressStyle,{opacity:!draft.trim()||busy?.48:1}]}><Text style={styles.sendText}>{busy?"…":"Send"}</Text></Animated.View></Pressable></View>;
 });
 type OutgoingQueueItem = { chatId: string; text: string; clientMessageId: string };
-const styles = StyleSheet.create({ messageRow: { maxWidth: "88%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, bubble: { borderRadius: 18, padding: 13 }, meta:{color:colors.muted,fontFamily:typography.mono,fontSize:9,marginTop:3,marginHorizontal:4}, swipeHint: { color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }, composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 },charCount:{fontFamily:typography.mono,fontSize:10,color:colors.warning,position:"absolute",right:86,top:-17},sendButton:{minHeight:44,paddingHorizontal:16,borderRadius:999,alignItems:"center",justifyContent:"center",backgroundColor:colors.accent},sendText:{color:colors.white,fontFamily:typography.sansSemiBold,fontSize:14} });
+const styles = StyleSheet.create({ messageRow: { maxWidth: "85%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, speakerLabel: { fontFamily: typography.sansMedium, color: colors.alabaster400, fontSize: 11, marginLeft: 4, marginBottom: 1 }, meta:{color:colors.muted,fontFamily:typography.mono,fontSize:9,marginTop:3,marginHorizontal:4}, swipeHint: { color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }, composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 },charCount:{fontFamily:typography.mono,fontSize:10,color:colors.warning,position:"absolute",right:86,top:-17},sendButton:{minHeight:44,paddingHorizontal:16,borderRadius:radii.pill,alignItems:"center",justifyContent:"center",backgroundColor:colors.accent},sendText:{color:colors.white,fontFamily:typography.sansSemiBold,fontSize:14} });
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -134,7 +139,7 @@ export default function ChatScreen() {
     setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
     void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => { if (mountedRef.current) setError(String(e)); });
   }, [busy, a.user, chat, rows]);
-  const renderMessageItem = useCallback(({ item }: { item: ChatMessage }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage]);
+  const renderMessageItem = useCallback(({ item }: { item: ChatMessage }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} mainName={character?.name || "Assistant"} sideAvatars={character?.sideCharacterAvatars} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage, character]);
 
   async function sendMessage(text: string, queueOnFailure = true, clientMessageId?: string): Promise<boolean> {
     if (!text || busy || !a.user || !chat || !character) return false;
