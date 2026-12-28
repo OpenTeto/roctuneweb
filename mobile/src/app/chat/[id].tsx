@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet, Pressable } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet, Pressable, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
@@ -50,6 +50,8 @@ export default function ChatScreen() {
   const [inspector, setInspector] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedTarget, setFailedTarget] = useState<ChatMessage | null>(null);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const [nearLatest, setNearLatest] = useState(true);
   const userUid = a.user?.uid;
   const chatId = chat?.id;
   const mountedRef = useRef(true);
@@ -69,6 +71,11 @@ export default function ChatScreen() {
   const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })), [rows]);
   const messageKeyExtractor = useCallback((m: ChatMessage) => m.id, []);
   const handleDraft = useCallback((value: string) => setDraft(value), []);
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    setNearLatest(contentSize.height - layoutMeasurement.height - contentOffset.y < 96);
+  }, []);
+  const jumpToLatest = useCallback(() => { listRef.current?.scrollToEnd({ animated: true }); setNearLatest(true); }, []);
 
   async function syncMemory() {
     if (!a.user || !chat || !character) throw new Error("Chat is unavailable.");
@@ -224,9 +231,10 @@ export default function ChatScreen() {
     <View style={{ flex: 1, paddingTop: 8 }}>
       <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 12, borderBottomColor: colors.hairline, borderBottomWidth: .5 }}><Ionicons name="chevron-back" size={25} color={colors.accent} onPress={() => router.back()} /><Avatar character={character} size="sm" /><View style={{ flex: 1 }}><Text style={{ color: colors.white, fontFamily: typography.sansSemiBold }}>{chat.title}</Text><Text style={{ color: colors.alabaster400, fontSize: 11 }}>{character.name}</Text></View><Text style={{ color: colors.accent, fontFamily: typography.mono, fontSize: 11 }}>{a.tierSnapshot.remaining === null ? "∞" : a.tierSnapshot.remaining}</Text><Ionicons name="share-outline" size={21} color={colors.accent} onPress={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} /><Ionicons name="options-outline" size={22} color={colors.accent} onPress={() => setInspector(true)} /></View>
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
-      {messagesReady ? <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} /> : <SkeletonRows count={5} />}
+      {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} onScroll={handleScroll} scrollEventThrottle={100} onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
       {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&<View style={{marginHorizontal:16,marginBottom:8,alignSelf:"flex-start",paddingHorizontal:14,paddingVertical:10,borderRadius:18,backgroundColor:colors.assistantBubble}}><ActivityIndicator size="small" color={colors.accent}/></View>}
       {failedTarget && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", backgroundColor: colors.assistantBubble, borderRadius: 18, paddingHorizontal: 13 }}><Pressable testID="chat-stream-retry" accessibilityRole="button" accessibilityLabel="Yanıt alınamadı — tekrar dene" onPress={() => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); }} style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: colors.accentTint, fontSize: 13 }}>Yanıt alınamadı — tekrar dene</Text></Pressable></View>}
+      {!nearLatest && <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest message" onPress={jumpToLatest} style={{ position: "absolute", right: 18, bottom: 76, zIndex: 2, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong }}><Text style={{ color: colors.alabaster200, fontSize: 12 }}>↓ Latest</Text></Pressable>}
       <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} />
     </View>
     <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} />

@@ -1,5 +1,12 @@
 # Norys Mobile — Handoff (Phases 1–9)
 
+## Chat parity round 1 2026-12-28
+
+- Added a native message-segment renderer using the shared `splitIntoChatSegments` parser: user/assistant dialogue bubbles, italic action beats, quoted dialogue emphasis, inline bold, tappable URLs, speaker-colored NPC labels/chips and optional side-character avatar images. Main assistant labels, token/time metadata, tail radii and message width now follow the web hierarchy more closely.
+- Added stick-to-bottom behavior while the reader is near the latest message and a “↓ Latest” pill when they scroll away. Existing streamed text continues to update incrementally with its caret/initial activity indicator.
+- Static gates: `npx tsc --noEmit` and `npx expo lint` pass with zero warnings. No device test was run.
+- Remaining parity: web's more nuanced narrator/NPC action grouping, Markdown code/blockquote blocks, and avatar-aligned multi-turn assistant flow are not fully represented in this first slice; RN platform behavior still needs the owner's device smoke test.
+
 ## UI dev round 5 2026-12-28
 - Root stack keeps the iOS rightward push, enables the native back gesture, disables large titles/shadows, and paints routes with the dark token background to prevent a white flash.
 - Shared `Sheet` now uses the centralized `motion.spring` token. Tabs already use token-based muted inactive tint; no extra selection haptic was added because tabPress cannot reliably distinguish a user tap from programmatic navigation.
