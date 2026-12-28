@@ -1,5 +1,13 @@
 # Norys Mobile — Handoff (Phases 1–9)
 
+## Chat parity round 4 — edit & resend + audit leftovers 2026-12-28
+
+- Edit-and-resend is live in the chat message row (`src/app/chat/[id].tsx`). Any message row's action sheet now offers **Edit**; the bubble swaps for a multiline input with Cancel / Save (assistant) or Cancel / Save only / Save & Regenerate (user), mirroring web `ChatView.handleSaveEdit`.
+- Save writes through `updateMessageSwipes` (current swipe replaced with the trimmed text, active index preserved, chat `lastMessagePreview` updated only when the row is the last message) with optimistic UI + rollback and an error notice on failure. Save & Regenerate rebuilds `historyUpToEdited` from prior rows with `orderIndex > chat.summaryUpToOrder` plus the edited user text, then reuses the existing `/api/llm/chat` SSE flow: `regenerate` on the following assistant row (new swipe) or `new` (append assistant at `orderIndex + 1`) when there is no assistant reply after it. Web deletes no tables here; neither does mobile.
+- Audit leftovers fixed (3): empty-chat state matching web ("Begin your scene with {name}" + single-space hint) shown when no rows and idle; composer now sits inside the bottom safe-area inset (`useSafeAreaInsets`); list uses `keyboardDismissMode="interactive"` + `keyboardShouldPersistTaps="handled"` so actions stay tappable while the keyboard is up. Added success haptic on Copy and selection haptic on saving an edit.
+- Skipped: swapping message row for inline typing indicator during regenerate (current stream bubble already covers it), auto-memory-sync every 4 turns and auto-summary after edit-regenerate, header session switcher/rename/delete-chat (still round 3 leftovers), web's `inspire` and "recreate at" flows.
+- Static verification: `npx tsc --noEmit` and `npx expo lint` pass with zero warnings. No device test run.
+
 ## Chat parity round 2 — composer + message actions 2026-12-28
 
 - Composer now uses the shared compose max-height token, multiline text entry, live mono character count, compact persona/preset selectors, a disabled send state, and an in-stream stop control that aborts the active request.
