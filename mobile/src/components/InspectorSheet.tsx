@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import { useApp } from "../state/AppContext";
 import { AppText, Button, Card, Input, ListRow, SegmentedControl, Sheet, EmptyState } from "../ui";
 import { Slider } from "../ui/Slider";
@@ -52,7 +53,7 @@ export function InspectorSheet({ visible, onClose, chat, character, messages, on
       {tab === "memory" ? <>
         <Card><Text style={{ color: colors.alabaster200, fontFamily: typography.sansSemiBold }}>LiveMind</Text><AppText variant="mono">Context {app.tierSnapshot.limits.contextLimit.toLocaleString()} · summary {chat.summaryUpToOrder >= 0 ? `through #${chat.summaryUpToOrder}` : "not summarized"}</AppText><Text style={{ color: colors.alabaster400, fontSize: 12, marginTop: 8 }} numberOfLines={5}>{chat.liveState || "No extracted LiveMind state yet."}</Text><Button title="Sync memory" kind="secondary" busy={busy} onPress={async () => { setBusy(true); try { await onSync(); } catch (e) { Alert.alert("Memory sync failed", String(e)); } finally { setBusy(false); } }} /></Card>
         <Input value={search} onChangeText={setSearch} placeholder="Search pinned memories" />
-        {filtered.length === 0 ? <EmptyState title={search ? "No matching memories" : "No pinned memories yet"} detail={search ? "Try a different search." : "Pin a fact to keep it close across the story."} icon="bookmark-outline" /> : filtered.map((m) => <ListRow key={m.id} title={m.text} subtitle={m.source === "AI" ? "Auto-extracted" : "Pinned by you"} icon="trash-outline" destructive onPress={() => Alert.alert("Delete pinned memory?", m.text, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => app.user && void deleteChatMemory(app.user.uid, chat.id, m.id) }])} />)}
+        {filtered.length === 0 ? <EmptyState title={search ? "No matching memories" : "No pinned memories yet"} detail={search ? "Try a different search." : "Pin a fact to keep it close across the story."} icon="bookmark-outline" /> : filtered.map((m) => <ListRow key={m.id} title={m.text} subtitle={m.source === "AI" ? "Auto-extracted" : "Pinned by you"} icon="trash-outline" destructive onPress={() => Alert.alert("Delete pinned memory?", m.text, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); if (app.user) void deleteChatMemory(app.user.uid, chat.id, m.id); } }])} />)}
         <Input value={newMemory} onChangeText={setNewMemory} placeholder="Add a permanent fact" maxLength={240} /><Button title="Pin memory" disabled={!newMemory.trim()} onPress={() => void addPinned()} />
         <Input label="Story summary" value={summary} onChangeText={setSummary} multiline /><Input label="Author's note" value={note} onChangeText={setNote} multiline maxLength={2000} /><Button title="Save memory notes" busy={busy} onPress={() => void saveMemoryFields()} />
       </> : null}

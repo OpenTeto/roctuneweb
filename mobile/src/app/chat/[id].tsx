@@ -14,6 +14,7 @@ import { InspectorSheet } from "../../components/InspectorSheet";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import * as Haptics from "expo-haptics";
 
 const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }: { item: ChatMessage; text: string; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
   const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
@@ -126,6 +127,7 @@ export default function ChatScreen() {
   const onSwipeMessage = useCallback((message: ChatMessage, dx: number) => {
     if (Math.abs(dx) < 36 || busy || !a.user || !chat) return;
     const index = (message.activeSwipeIndex + (dx < 0 ? 1 : -1) + message.swipes.length) % message.swipes.length;
+    void Haptics.selectionAsync();
     const now = Date.now();
     setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
     void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => { if (mountedRef.current) setError(String(e)); });
