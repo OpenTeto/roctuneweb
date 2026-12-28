@@ -7,6 +7,7 @@
 export const colors = {
   // obsidian scale (backgrounds / surfaces)
   black: "#000000",
+  tabBar: "#0A0A0B",
   obsidian950: "#000000",
   obsidian900: "#000000",
   obsidian850: "#141416",

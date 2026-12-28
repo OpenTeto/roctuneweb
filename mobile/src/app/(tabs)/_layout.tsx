@@ -11,7 +11,7 @@ export default function TabsLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: colors.black },
         tabBarStyle: {
-          backgroundColor: "#0A0A0B",
+          backgroundColor: colors.tabBar,
           borderTopColor: colors.hairline,
           borderTopWidth: StyleSheet.hairlineWidth,
           elevation: 0,
