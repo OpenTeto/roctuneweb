@@ -61,7 +61,6 @@ export default function ChatScreen() {
   const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })), [rows]);
   const messageKeyExtractor = useCallback((m: ChatMessage) => m.id, []);
   const handleDraft = useCallback((value: string) => setDraft(value), []);
-  const handleSend = useCallback(() => { void send(); }, [draft, busy]);
 
   async function syncMemory() {
     if (!a.user || !chat || !character) throw new Error("Chat is unavailable.");
@@ -179,9 +178,9 @@ export default function ChatScreen() {
     }
     finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) setBusy(false); }
   }
-  async function send() { const text = draft.trim(); if (!text || busy) return; setDraft(""); await sendMessage(text); }
   const sendMessageRef = useRef(sendMessage);
   sendMessageRef.current = sendMessage;
+  const handleSend = useCallback(() => { const text = draft.trim(); if (!text || busy) return; setDraft(""); void sendMessageRef.current(text); }, [draft, busy]);
   useEffect(() => {
     if (!a.online || !userUid || !chatId || busy) return;
     let cancelled = false;
