@@ -473,3 +473,16 @@ Current verification is static TypeScript. No physical-device build or live Appw
 - Added stable test IDs and VoiceOver/TalkBack labels to shared buttons, inputs, login actions, character cards and icon-only character actions; shared primary buttons and retry controls retain 44pt minimum targets.
 - Added actionable sync-error retry UI, a subtle connectivity banner driven by the existing `expo-network` connectivity watcher, friendly login retry affordance, and a localized failed-stream retry chip wired to regenerate.
 - Verification: `npx tsc --noEmit` passed and `npx expo lint` passed with zero warnings before code commits. Device-level offline and streaming failure tests remain outstanding.
+
+## STATUS 2026-12-28 18:00 — development PAUSED by owner
+
+- Owner decision: **agent-driven development stops here** (worker quota/limit reasons). The owner will continue development personally for now. Do NOT spawn autonomous worker rounds or restart the shared dev server without an explicit owner request.
+- Branch `feat/mobile-app`, head `d7f15f6`, 44 commits, working tree clean, pushed. `mobile/` `npx tsc --noEmit` = 0, `npx expo lint` = 0 warnings. Root `tests/tiers.test.mjs` 9/9 green.
+- A shared Expo dev server was run briefly (pm2 job `norys-expo-dev`, port 19001, LAN `exp://192.168.1.9:19001`) and **deleted** after the session. To run locally yourself: `cd mobile && npm run start:lan` (or `npx expo start --port <free-port> --lan`), scan with Expo Go on the same Wi-Fi. Default port 8081 is occupied on this host by Pterodactyl; 8082/8090 also taken — use 19001+.
+- Honest maturity assessment: the app is **feature-complete on paper but UNTESTED on a real device**. Treat every screen as first-run-risky; the `expo/fetch` SSE streaming path, realtime reconnect, and gesture/swipe UX have never executed on hardware. Expect first-device bugs — that is the known state, not a regression.
+- Priority backlog for the owner (in order):
+  1. Device smoke test on the Samsung A27 via Expo Go: login (email + guest) → chats → send → streaming → swipe/regenerate/continue/fork → Inspector → offline banner.
+  2. Fix whatever the smoke test breaks (most likely: SSE parsing under Hermes, FlatList scroll behavior during streaming, keyboard avoidance).
+  3. Only after device confidence: EAS project setup + signed preview APK (see §12), Google native OAuth (see §12), attestation-backed mobile tier grant, OTA.
+  4. Web-only leftovers (not mobile): `tray-volume-mixer` PR review/merge.
+- Every prior section above remains accurate; nothing was reverted. Round-by-round history: rounds 1–4 = bug hunt → polish → a11y/error states, all committed separately with tsc+lint gates.

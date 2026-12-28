@@ -92,6 +92,7 @@ It shares the same self-hosted Appwrite project/tables as the web app and calls 
 
 ## Status
 
+- **PAUSED 2026-12-28 (owner decision):** agent-driven rounds stopped; the owner continues development personally (head `d7f15f6`, clean, pushed). Agents: do not start autonomous rounds or leave a dev server running unless explicitly asked. See `HANDOFF.md` §"STATUS 2026-12-28" for the prioritized backlog — first real-device smoke test is gate #1; treat all screens as untested-on-hardware.
 - Done: Phases 1–8 (Expo scaffold/data/auth, chat/Inspector + LiveMind, TXT/HTML export, pinned memories, chat overrides and persisted offline retry queue, gated server-side mobile Shinobi signal, prompt parity assertion, EAS/Google setup documentation). Check `HANDOFF.md` for verification and remaining release gates.
 - Done: message swipe alternatives with persisted active index, last-assistant regenerate/continue, and fork-from-message (web `/api/chats/fork` semantics). Remaining: device/E2E smoke testing, secure attestation (the launch header is spoofable), and richer character editing. No EAS project or Google OAuth credentials have been configured.
 - UI kit: `src/ui/index.tsx` + `src/ui/Slider.tsx` (custom PanResponder slider with haptics — used by Inspector sampler controls). `TextPromptModal` is the cross-platform prompt input (replaces iOS-only `Alert.prompt`; used by chat rename). Characters tab has a create-character sheet; Chats "New" opens a pick-character sheet that starts a chat directly.
@@ -159,3 +160,4 @@ npm run start:lan     # or: npx expo start
 
 Scan the QR in Expo Go (same Wi-Fi; `npx expo start --tunnel` if isolated). `npm start` uses
 `--localhost` and won't reach a phone — use `start:lan`.
+Note: on the dev host, ports 8081/8082/8090 are occupied by other services — use `--port 19001`.
