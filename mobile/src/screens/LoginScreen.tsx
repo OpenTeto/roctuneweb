@@ -118,6 +118,7 @@ export default function LoginScreen() {
             <View style={styles.errorBox} accessibilityLiveRegion="polite">
               <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
               <Text style={styles.errorText}>{error ?? authError}</Text>
+              {error && <Pressable testID="login-retry" accessibilityRole="button" accessibilityLabel="Try signing in again" onPress={() => void handleSubmit()} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}><Text style={[styles.errorText, { textDecorationLine: "underline" }]}>Try again</Text></Pressable>}
             </View>
           )}
 

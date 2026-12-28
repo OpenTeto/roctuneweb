@@ -22,7 +22,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, type AppStateStatus, Text, View } from "react-native";
 
 import {
   fetchCurrentAppUser,
@@ -88,6 +88,7 @@ export interface AppContextValue {
 
   // connectivity
   online: boolean;
+  retrySync: () => void;
 
   // data
   settings: UserSettings | null;
@@ -333,6 +334,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     });
   }, []);
+
+  const retrySync = useCallback(() => setResumeTick((tick) => tick + 1), []);
 
   const setTierSnapshot = useCallback((next: UserTierSnapshot) => {
     setTierSnapshotState(next);
@@ -581,6 +584,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signOut,
       refreshUser,
       online,
+      retrySync,
       settings,
       presets,
       characters,
@@ -619,6 +623,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signOut,
       refreshUser,
       online,
+      retrySync,
       settings,
       presets,
       characters,
@@ -648,7 +653,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return <AppContext.Provider value={value}><View style={{ flex: 1 }}>{!online && <View testID="offline-banner" accessibilityRole="alert" accessibilityLabel="You are offline" style={{ minHeight: 34, justifyContent: "center", alignItems: "center", backgroundColor: "#242632", paddingHorizontal: 12 }}><Text style={{ color: "#d8d9df", fontSize: 12 }}>You’re offline · messages will retry when you reconnect</Text></View>}{children}</View></AppContext.Provider>;
 }
 
 // ---------------------------------------------------------------------------
