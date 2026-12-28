@@ -66,9 +66,13 @@ export default function RootLayout() {
           <Stack
           screenOptions={{
             headerShown: false,
+            headerShadowVisible: false,
+            headerLargeTitle: false,
             contentStyle: { backgroundColor: colors.black },
             animation: "slide_from_right",
             animationDuration: 260,
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
           }}
         >
             <Stack.Screen name="index" />
