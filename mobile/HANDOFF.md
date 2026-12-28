@@ -559,3 +559,12 @@ Current verification is static TypeScript. No physical-device build or live Appw
 - **Final `chat/[id].tsx` line count:** 344 (was 362 before extraction; extracted files are `MessageRow.tsx` 57 lines and `ChatComposer.tsx` 39 lines — long single-line JSX, so the route only shrank modestly while its UI markup moved out). Well under the ~600 target.
 - **Still worth extracting later:** `MessageRow` is still one dense component (57 long lines) — the inline edit form and streaming placeholder could become `EditMessageBubble` and `StreamingBubble`; the failed-stream retry chip and jump-to-latest pill could join them in a `ChatStatusBubble.tsx`. `messageActions`/`messageActionsAI` remain in the route (they need many screen closures) but are the natural next candidate for a `useMessageActions` hook.
 - Verification: `npx tsc --noEmit` = 0 and `npx expo lint` = 0 before each commit; `git diff --check` clean. No device run (per instructions).
+
+## Chat parity round 9 — full-build verification 2026-12-29
+
+- **Android bundle builds after the round-8 extraction.** `npx expo export --platform android --output-dir /tmp/norys-export-r9` succeeded: Hermes bytecode `_expo/static/js/android/entry-2fea0a3f57f31ca9fe8dc46ab071de91.hbc` (5.8 MB), export ~14 MB total, wall time 17.7 s. No import/export errors in the extracted `src/components/chat/` files.
+- **Mobile static checks.** `npx tsc --noEmit` = 0; `npx expo lint` = 0 (with `.env` loaded for the Expo public variables).
+- **Prompt parity.** `node --experimental-strip-types mobile/scripts/prompt-parity.mjs` prints `prompt parity ok (4 messages)`; only the harmless `MODULE_TYPELESS_PACKAGE_JSON` warnings.
+- **Web typecheck.** Repo-root `npx tsc --noEmit` = 0, so the branch's middleware/tier server changes typecheck cleanly.
+- **Tests.** `node --test tests/` does not resolve on Node 24 (a bare directory argument is loaded as a module, not scanned), so run the file explicitly: `node --test tests/tiers.test.mjs` — 9/9 pass, 0 fail. No stale tier expectations remain.
+- No device run (per instructions).
