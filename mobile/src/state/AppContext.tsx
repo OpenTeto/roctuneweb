@@ -121,7 +121,7 @@ export interface AppContextValue {
   startChat: (character: CharacterCard, titleOverride?: string) => Promise<string>;
   updateSettings: (
     patch: Partial<
-      Pick<UserSettings, "writingStyle" | "customSystemPrompt" | "activePersonaId">
+      Pick<UserSettings, "writingStyle" | "customSystemPrompt" | "activePersonaId" | "activePresetId">
     >
   ) => Promise<void>;
   updateSamplers: (patch: Parameters<typeof updatePresetSamplers>[2]) => Promise<void>;
@@ -514,7 +514,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = useCallback(
     async (
       patch: Partial<
-        Pick<UserSettings, "writingStyle" | "customSystemPrompt" | "activePersonaId">
+        Pick<UserSettings, "writingStyle" | "customSystemPrompt" | "activePersonaId" | "activePresetId">
       >
     ) => {
       if (!user) throw new Error("Not signed in.");
