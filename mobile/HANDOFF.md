@@ -1,5 +1,12 @@
 # Norys Mobile — Handoff (Phases 1–9)
 
+## Chat parity round 2 — composer + message actions 2026-12-28
+
+- Composer now uses the shared compose max-height token, multiline text entry, live mono character count, compact persona/preset selectors, a disabled send state, and an in-stream stop control that aborts the active request.
+- Message rows expose a visible action menu as well as long-press, with copy, pin/unpin, fork, last-assistant regenerate/continue, and single-message delete. Swipe alternatives have visible previous/next chevrons and a compact active-index counter while retaining the horizontal PanResponder.
+- Edit-and-resend is intentionally not exposed: mobile has no message-edit route/flow. Delete removes only the selected row; it does not silently rewind subsequent messages.
+- Static verification: `npx tsc --noEmit` and `npx expo lint` (zero warnings). No device tests run.
+
 ## Chat parity round 1 2026-12-28
 
 - Added a native message-segment renderer using the shared `splitIntoChatSegments` parser: user/assistant dialogue bubbles, italic action beats, quoted dialogue emphasis, inline bold, tappable URLs, speaker-colored NPC labels/chips and optional side-character avatar images. Main assistant labels, token/time metadata, tail radii and message width now follow the web hierarchy more closely.
