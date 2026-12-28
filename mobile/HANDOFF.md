@@ -467,3 +467,9 @@ Current verification is static TypeScript. No physical-device build or live Appw
 - Character rows now open a character-detail sheet with avatar hero, expandable prose, and quick-start action; account includes tier, persona preview, and app version.
 - Keyboard handling remains the existing single `KeyboardAvoidingView` (`padding` on iOS only); no extra bottom safe-area padding was added.
 - Verification: `npx tsc --noEmit` and `npx expo lint` (zero warnings). No device smoke test was run in this pass.
+
+## UI dev round 4 2026-12-28
+
+- Added stable test IDs and VoiceOver/TalkBack labels to shared buttons, inputs, login actions, character cards and icon-only character actions; shared primary buttons and retry controls retain 44pt minimum targets.
+- Added actionable sync-error retry UI, a subtle connectivity banner driven by the existing `expo-network` connectivity watcher, friendly login retry affordance, and a localized failed-stream retry chip wired to regenerate.
+- Verification: `npx tsc --noEmit` passed and `npx expo lint` passed with zero warnings before code commits. Device-level offline and streaming failure tests remain outstanding.
