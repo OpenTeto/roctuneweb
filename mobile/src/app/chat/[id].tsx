@@ -133,11 +133,12 @@ export default function ChatScreen() {
 
   async function sendMessage(text: string, queueOnFailure = true, clientMessageId?: string): Promise<boolean> {
     if (!text || busy || !a.user || !chat || !character) return false;
+    const stableMessageId = clientMessageId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     if (!a.online) {
       if (queueOnFailure) {
         const key = `norys.outgoing.${a.user.uid}`;
         const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as OutgoingQueueItem[];
-        queued.push({ chatId: chat.id, text, clientMessageId: clientMessageId || `${Date.now()}-${Math.random().toString(36).slice(2)}` });
+        queued.push({ chatId: chat.id, text, clientMessageId: stableMessageId });
         await AsyncStorage.setItem(key, JSON.stringify(queued));
         setError("You're offline. Message queued and will retry when connection returns.");
       }
@@ -152,7 +153,7 @@ export default function ChatScreen() {
       await appendMessage(a.user.uid, chat.id, { role: "USER", content: text, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 1 });
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: next, samplers });
-      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json", ...(clientMessageId ? { "X-Norys-Client-Message-ID": clientMessageId } : {}) }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
+      const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json", "X-Norys-Client-Message-ID": stableMessageId, "X-Norys-Chat-ID": chat.id }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error || `Server returned ${res.status}`); }
       serverAccepted = true;
       a.applyQuotaHeaders(res.headers);
@@ -167,7 +168,7 @@ export default function ChatScreen() {
       if (queueOnFailure && !a.online && a.user) {
         const key = `norys.outgoing.${a.user.uid}`;
         const queued = JSON.parse(await AsyncStorage.getItem(key) || "[]") as OutgoingQueueItem[];
-        queued.push({ chatId: chat.id, text, clientMessageId: clientMessageId || `${Date.now()}-${Math.random().toString(36).slice(2)}` });
+        queued.push({ chatId: chat.id, text, clientMessageId: stableMessageId });
         await AsyncStorage.setItem(key, JSON.stringify(queued));
         setError("Connection dropped. Message queued for retry.");
       } else setError(e instanceof Error ? e.message : String(e));
