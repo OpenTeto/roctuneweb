@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform,
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
-import { Input, Button, Avatar, AppText, ErrorNotice } from "../../ui";
+import { Input, Button, Avatar, AppText, ErrorNotice, SkeletonRows } from "../../ui";
 import { colors, typography } from "../../theme/tokens";
 import { fetchMessagePage, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage } from "../../lib/schema";
 import type { ChatMessage, ChatMemory } from "../../lib/schema";
@@ -34,6 +34,7 @@ export default function ChatScreen() {
   const chat = a.chats.find((c) => c.id === id);
   const character = a.characters.find((c) => c.id === chat?.characterId);
   const [rows, setRows] = useState<ChatMessage[]>([]);
+  const [messagesReady, setMessagesReady] = useState(false);
   const [memories, setMemories] = useState<ChatMemory[]>([]);
   const [draft, setDraft] = useState("");
   const [stream, setStream] = useState("");
@@ -51,7 +52,7 @@ export default function ChatScreen() {
   useEffect(() => {
     if (!id || !userUid) return;
     let live = true;
-    void fetchMessagePage(userUid, id, { limit: 100 }).then((p) => live && setRows(p.messages)).catch((e) => setError(String(e)));
+    void fetchMessagePage(userUid, id, { limit: 100 }).then((p) => live && (setRows(p.messages), setMessagesReady(true))).catch((e) => { setError(String(e)); setMessagesReady(true); });
     const unsub = subscribeMessages(userUid, id, setRows, (e) => setError(e.message));
     const unsubMem = subscribeChatMemories(userUid, id, setMemories, (e) => setError(e.message));
     return () => { live = false; unsub(); unsubMem(); };
@@ -214,7 +215,7 @@ export default function ChatScreen() {
     <View style={{ flex: 1, paddingTop: 8 }}>
       <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 12, borderBottomColor: colors.hairline, borderBottomWidth: .5 }}><Ionicons name="chevron-back" size={25} color={colors.accent} onPress={() => router.back()} /><Avatar character={character} size="sm" /><View style={{ flex: 1 }}><Text style={{ color: colors.white, fontFamily: typography.sansSemiBold }}>{chat.title}</Text><Text style={{ color: colors.alabaster400, fontSize: 11 }}>{character.name}</Text></View><Text style={{ color: colors.accent, fontFamily: typography.mono, fontSize: 11 }}>{a.tierSnapshot.remaining === null ? "∞" : a.tierSnapshot.remaining}</Text><Ionicons name="share-outline" size={21} color={colors.accent} onPress={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} /><Ionicons name="options-outline" size={22} color={colors.accent} onPress={() => setInspector(true)} /></View>
       {error && <ErrorNotice message={error} />}
-      <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} />
+      {messagesReady ? <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} /> : <SkeletonRows count={5} />}
       {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}</AppText><ActivityIndicator size="small" color={colors.accent} /></View>}
       <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} />
     </View>
