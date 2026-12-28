@@ -508,3 +508,11 @@ Current verification is static TypeScript. No physical-device build or live Appw
   3. Only after device confidence: EAS project setup + signed preview APK (see §12), Google native OAuth (see §12), attestation-backed mobile tier grant, OTA.
   4. Web-only leftovers (not mobile): `tray-volume-mixer` PR review/merge.
 - Every prior section above remains accurate; nothing was reverted. Round-by-round history: rounds 1–4 = bug hunt → polish → a11y/error states, all committed separately with tsc+lint gates.
+
+## Chat parity round 3 — header, Inspector entry, quota meter 2026-12-28
+
+- Chat header now mirrors the web top bar (`src/components/ChatHeader.tsx`): character avatar + name (tap jumps to the Characters tab; there is no character detail route from chat yet), chat title, tier badge, remaining-quota chip (muted/warning/danger at ≤20%/0%), export button, and an Inspector button opening the existing `InspectorSheet` (lock icon when the plan disallows Inspector).
+- Context usage is computed in the chat screen with the existing `buildPromptMessages` breakdown (same sources as the composer: tier-capped preset/overrides, memory, live state, pinned memories, author's note) and shown as a compact mono `≈Nk / max` meter (`src/components/ContextTokenMeter.tsx`) under the header and in the Inspector header. Muted normally, warning at the web 90% auto-summary threshold, danger at 95%; reserve is `maxTokens + 256` as in web's usable budget.
+- Still open: edit-and-resend flow (no message-edit route/trigger on mobile); header session-switcher popover, inline title rename, delete-chat action and new-chat shortcut from web are not ported; character tap routes to the Characters tab rather than a dedicated detail sheet.
+- Luna quota is exhausted, so the parity track continues on deepseek.
+- Static verification: `npx tsc --noEmit` and `npx expo lint` pass with zero warnings. No device test run.
