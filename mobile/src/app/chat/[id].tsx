@@ -172,8 +172,8 @@ export default function ChatScreen() {
     try {
       const newId = await forkChatFromMessage(a.user.uid, chat, rows.filter((m) => m.orderIndex <= target.orderIndex), memories, target.orderIndex);
       router.replace(`/chat/${newId}`);
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
+    } catch (e) { if (mountedRef.current) setError(e instanceof Error ? e.message : String(e)); }
+    finally { if (mountedRef.current) setBusy(false); }
   }
   function startEdit(item: ChatMessage) { setEditingId(item.id); setEditText(item.swipes[item.activeSwipeIndex] || item.swipes[0] || ""); }
   function cancelEdit() { setEditingId(null); setEditText(""); }
@@ -310,7 +310,7 @@ export default function ChatScreen() {
         if (!latest.some((queuedItem) => queuedItem.clientMessageId === item.clientMessageId)) latest.push(item);
         await AsyncStorage.setItem(key, JSON.stringify(latest));
       }
-    })().catch((e) => setError(`Queued retry failed: ${String(e)}`));
+    })().catch((e) => { if (mountedRef.current) setError(`Queued retry failed: ${String(e)}`); });
     return () => { cancelled = true; };
   }, [a.online, userUid, chatId, busy]);
   async function exportChat(format: "txt" | "html") {
