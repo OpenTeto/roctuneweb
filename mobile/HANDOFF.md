@@ -1,5 +1,10 @@
 # Norys Mobile — Handoff (Phases 1–9)
 
+## UI dev round 5 2026-12-28
+- Root stack keeps the iOS rightward push, enables the native back gesture, disables large titles/shadows, and paints routes with the dark token background to prevent a white flash.
+- Shared `Sheet` now uses the centralized `motion.spring` token. Tabs already use token-based muted inactive tint; no extra selection haptic was added because tabPress cannot reliably distinguish a user tap from programmatic navigation.
+- Limit: current Expo Router tree has no character-detail route; the create/pick-character and prompt modals remain native Modal presentations (slide/fade), with existing backdrop/request-close dismissal. No device gesture verification was run.
+
 Phases 1–9 are implemented on `feat/mobile-app`. `npx tsc --noEmit` and Expo lint pass in `mobile/`. Native device smoke testing is still needed. Phase 9 adds swipe alternatives, regenerate/continue, and fork-from-message, matching the web message-row semantics.
 
 ---
