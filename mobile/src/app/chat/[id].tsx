@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet, Pressable } from "react-native";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
@@ -15,19 +15,21 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
 const MessageRow = memo(function MessageRow({ item, text, onLongPress, onSwipe }: { item: ChatMessage; text: string; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
   const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
   return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow]} {...swipePan.panHandlers}>
     <View style={[styles.bubble, { backgroundColor: item.role === "USER" ? colors.userBubble : colors.assistantBubble }]}><Text onLongPress={() => onLongPress(item)}><AppText variant={item.role === "ASSISTANT" ? "prose" : "body"}>{text}</AppText></Text></View>
+    <Text style={styles.meta}>{new Date(item.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {text.trim()?Math.ceil(text.trim().split(/\\s+/).length*1.35):0} tok</Text>
     {item.role === "ASSISTANT" && item.swipes.length > 1 && <Text style={styles.swipeHint}>{item.activeSwipeIndex + 1} / {item.swipes.length} · swipe</Text>}
   </View>;
 });
 const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, onSend }: { draft: string; busy: boolean; onDraft: (value: string) => void; onSend: () => void }) {
-  return <View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex:  1, maxHeight: 130 }} onSubmitEditing={onSend} /><Button title={busy ? "…" : "Send"} disabled={!draft.trim() || busy} onPress={onSend} /></View>;
+  const scale=useSharedValue(1);const pressStyle=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));const count=draft.length;return <View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex:  1, maxHeight: 130 }} onSubmitEditing={onSend} />{count>180&&<Text style={styles.charCount}>{count}</Text>}<Pressable disabled={!draft.trim()||busy} onPress={onSend} onPressIn={()=>{scale.value=withSpring(.94)}} onPressOut={()=>{scale.value=withSpring(1)}}><Animated.View style={[styles.sendButton,pressStyle,{opacity:!draft.trim()||busy?.48:1}]}><Text style={styles.sendText}>{busy?"…":"Send"}</Text></Animated.View></Pressable></View>;
 });
 type OutgoingQueueItem = { chatId: string; text: string; clientMessageId: string };
-const styles = StyleSheet.create({ messageRow: { maxWidth: "88%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, bubble: { borderRadius: 18, padding: 13 }, swipeHint: { color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }, composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 } });
+const styles = StyleSheet.create({ messageRow: { maxWidth: "88%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, bubble: { borderRadius: 18, padding: 13 }, meta:{color:colors.muted,fontFamily:typography.mono,fontSize:9,marginTop:3,marginHorizontal:4}, swipeHint: { color: colors.alabaster400, fontSize: 11, textAlign: "center", marginTop: 5 }, composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopColor: colors.hairline, borderTopWidth: .5 },charCount:{fontFamily:typography.mono,fontSize:10,color:colors.warning,position:"absolute",right:86,top:-17},sendButton:{minHeight:44,paddingHorizontal:16,borderRadius:999,alignItems:"center",justifyContent:"center",backgroundColor:colors.accent},sendText:{color:colors.white,fontFamily:typography.sansSemiBold,fontSize:14} });
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -217,7 +219,7 @@ export default function ChatScreen() {
       <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 12, borderBottomColor: colors.hairline, borderBottomWidth: .5 }}><Ionicons name="chevron-back" size={25} color={colors.accent} onPress={() => router.back()} /><Avatar character={character} size="sm" /><View style={{ flex: 1 }}><Text style={{ color: colors.white, fontFamily: typography.sansSemiBold }}>{chat.title}</Text><Text style={{ color: colors.alabaster400, fontSize: 11 }}>{character.name}</Text></View><Text style={{ color: colors.accent, fontFamily: typography.mono, fontSize: 11 }}>{a.tierSnapshot.remaining === null ? "∞" : a.tierSnapshot.remaining}</Text><Ionicons name="share-outline" size={21} color={colors.accent} onPress={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} /><Ionicons name="options-outline" size={22} color={colors.accent} onPress={() => setInspector(true)} /></View>
       {error && <ErrorNotice message={error} />}
       {messagesReady ? <FlatList data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} /> : <SkeletonRows count={5} />}
-      {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}</AppText><ActivityIndicator size="small" color={colors.accent} /></View>}
+      {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&<View style={{marginHorizontal:16,marginBottom:8,alignSelf:"flex-start",paddingHorizontal:14,paddingVertical:10,borderRadius:18,backgroundColor:colors.assistantBubble}}><ActivityIndicator size="small" color={colors.accent}/></View>}
       <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} />
     </View>
     <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} />

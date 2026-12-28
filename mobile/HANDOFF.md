@@ -460,3 +460,10 @@ Current verification is static TypeScript. No physical-device build or live Appw
 - Consolidated the tab-bar surface color as a theme token; export HTML colors now derive from tokens, and Inspector character prose uses the Lora prose style.
 - Skipped a broader blanket conversion of every inline font size/color: most are already sourced from semantic token values, and mass editing would add risk without improving the targeted UI. Expo lint reports two pre-existing hook dependency warnings (chat send callback and chats row callback); no errors.
 - Verification: `npx tsc --noEmit` passed for each code slice; `npx @expo/agent-cli lint` passed with the two warnings above. No device smoke test was run.
+
+## UI dev round 3 2026-12-28
+
+- Added spring-driven shared sheet presentation/dismissal and refreshed chat streaming feedback, message metadata, and composer press/count details.
+- Character rows now open a character-detail sheet with avatar hero, expandable prose, and quick-start action; account includes tier, persona preview, and app version.
+- Keyboard handling remains the existing single `KeyboardAvoidingView` (`padding` on iOS only); no extra bottom safe-area padding was added.
+- Verification: `npx tsc --noEmit` and `npx expo lint` (zero warnings). No device smoke test was run in this pass.
