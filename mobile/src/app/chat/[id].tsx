@@ -1,13 +1,12 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform, Text, View, FlatList, StyleSheet, Pressable, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Text, View, FlatList, StyleSheet, Pressable, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
-import { Input, Button, AppText, ErrorNotice, SkeletonRows } from "../../ui";
-import { colors, typography, layout } from "../../theme/tokens";
+import { Button, AppText, ErrorNotice, SkeletonRows } from "../../ui";
+import { colors, radii, typography } from "../../theme/tokens";
 import { fetchMessagePage, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage, deleteSingleMessage } from "../../lib/schema";
 import type { ChatMessage, ChatMemory } from "../../lib/schema";
-import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, splitIntoChatSegments, type ContextBreakdown } from "../../lib/llm/config";
+import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, type ContextBreakdown } from "../../lib/llm/config";
 import { fetchWithAppwriteAuth, fetchWithAppwriteAuthStream } from "../../lib/appwrite/client";
 import { consumeChatSSE } from "../../lib/llm/sse";
 import { InspectorSheet } from "../../components/InspectorSheet";
@@ -18,42 +17,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
-import { ChatMessageSegments } from "../../components/ChatMessageSegments";
-import { radii } from "../../theme/tokens";
 import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MessageRow } from "../../components/chat/MessageRow";
+import { ChatComposer } from "../../components/chat/ChatComposer";
 
-const MessageRow = memo(function MessageRow({ item, text, mainName, sideAvatars, editing, editText, busyEdit, streamState, streamText, isGrouped, onEditText, onSaveEdit, onCancelEdit, onLongPress, onSwipe }: { item: ChatMessage; text: string; mainName: string; sideAvatars?: Record<string, string>; editing: boolean; editText: string; busyEdit: boolean; streamState?: "regenerate" | "continue"; streamText: string; isGrouped: boolean; onEditText: (value: string) => void; onSaveEdit: (regenerate: boolean) => void; onCancelEdit: () => void; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
-  const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => !editing && item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
-  const isUser = item.role === "USER";
-  const segments = splitIntoChatSegments(text, isUser, { mainCharacterName: mainName });
-  const editControls = <View style={styles.editActions}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Cancel edit" onPress={onCancelEdit} style={styles.editBtn}><Text style={styles.editBtnText}>Cancel</Text></Pressable>
-    {isUser ? <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Save only" onPress={() => onSaveEdit(false)} style={styles.editBtn}><Text style={styles.editBtnText}>Save only</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Save and regenerate" disabled={busyEdit} onPress={() => onSaveEdit(true)} style={[styles.editBtn, styles.editPrimary, busyEdit && { opacity: .5 }]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save &amp; Regenerate</Text></Pressable>
-    </> : <Pressable accessibilityRole="button" accessibilityLabel="Save edit" onPress={() => onSaveEdit(false)} style={[styles.editBtn, styles.editPrimary]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save</Text></Pressable>}
-  </View>;
-  const liveText = streamState === "regenerate" ? streamText : streamState === "continue" ? `${text}${text && streamText ? (text.endsWith(" ") || text.endsWith("\n") ? "" : " ") : ""}${streamText}` : "";
-  return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow, !isGrouped && styles.groupStart]} {...swipePan.panHandlers}>
-    {!isUser && !isGrouped && <Text style={styles.speakerLabel}>{mainName}</Text>}
-    {streamState ? <View style={styles.messageContent} accessibilityLabel={streamState === "continue" ? "Continuing response" : "Regenerating response"}>
-      {liveText ? <ChatMessageSegments segments={splitIntoChatSegments(liveText, false, { mainCharacterName: mainName, isStreaming: true })} isUser={false} mainName={mainName} sideAvatars={sideAvatars} /> : <View style={styles.inlineTyping}><ActivityIndicator size="small" color={colors.accent} /></View>}
-      {!!liveText && <Text style={{ color: colors.accent }}>▍</Text>}
-    </View> : editing ? <View style={{ flex: 1, gap: 8, minWidth: 260 }}>
-      <Input value={editText} onChangeText={onEditText} multiline accessibilityLabel="Edit message content" placeholder="Edit message…" style={{ minHeight: 96, textAlignVertical: "top", paddingTop: 10 }} />
-      {editControls}
-    </View> : <View style={styles.messageContent}><Pressable onLongPress={() => onLongPress(item)} delayLongPress={360} style={{ flex: 1 }}><ChatMessageSegments segments={segments} isUser={isUser} mainName={mainName} sideAvatars={sideAvatars} /></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Message actions" hitSlop={8} onPress={() => onLongPress(item)} style={styles.actionButton}><Ionicons name="ellipsis-horizontal" size={17} color={colors.alabaster400} /></Pressable></View>}
-    {!editing && !streamState && <Text style={styles.meta}>{new Date(item.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {text.trim()?Math.ceil(text.trim().split(/\\s+/).length*1.35):0} tok</Text>}
-    {!editing && !streamState && item.role === "ASSISTANT" && item.swipes.length > 1 && <View style={styles.swipeControls}><Pressable accessibilityLabel="Previous response" onPress={() => onSwipe(item, 1)} hitSlop={8}><Ionicons name="chevron-back" size={16} color={colors.alabaster200}/></Pressable><Text style={styles.swipeHint}>{item.activeSwipeIndex + 1}/{item.swipes.length}</Text><Pressable accessibilityLabel="Next response" onPress={() => onSwipe(item, -1)} hitSlop={8}><Ionicons name="chevron-forward" size={16} color={colors.alabaster200}/></Pressable></View>}
-  </View>;
-});
-const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, onSend, onStop, persona, presets, activePresetId, onPersona, onPreset }: { draft: string; busy: boolean; onDraft: (value: string) => void; onSend: () => void; onStop: () => void; persona: string; presets: string[]; activePresetId?: string; onPersona: () => void; onPreset: () => void }) {
-  const scale=useSharedValue(1);const pressStyle=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));const count=draft.length;return <View style={styles.composerWrap}><View style={styles.pickerRow}><Pressable onPress={onPersona} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>◉ {persona}</Text></Pressable><Pressable onPress={onPreset} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>✦ {activePresetId || presets[0] || "Preset"}</Text></Pressable></View><View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex: 1, maxHeight: layout.composeMaxHeight }} onSubmitEditing={onSend} />{count>0&&<Text style={styles.charCount}>{count}</Text>}<Pressable accessibilityRole="button" accessibilityLabel={busy ? "Stop generation" : "Send message"} onPress={busy ? onStop : onSend} onPressIn={()=>{scale.value=withSpring(.94)}} onPressOut={()=>{scale.value=withSpring(1)}}><Animated.View style={[styles.sendButton,pressStyle,busy&&styles.stopButton,{opacity:!busy&&!draft.trim()?.48:1}]}><Ionicons name={busy ? "stop" : "arrow-up"} size={19} color={colors.white}/></Animated.View></Pressable></View></View>;
-});
 type OutgoingQueueItem = { chatId: string; text: string; clientMessageId: string };
-const styles = StyleSheet.create({ messageRow: { maxWidth: "92%" }, groupStart: { marginTop: 12 }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, inlineTyping: { paddingVertical: 2, paddingRight: 4 }, speakerLabel: { fontFamily: typography.sansMedium, color: colors.alabaster400, fontSize: 11, marginLeft: 4, marginBottom: 1 }, messageContent:{flexDirection:"row",alignItems:"flex-start",gap:4},actionButton:{paddingHorizontal:5,paddingVertical:4},meta:{color:colors.muted,fontFamily:typography.mono,fontSize:9,marginTop:3,marginHorizontal:4}, swipeHint: { color: colors.alabaster400, fontFamily:typography.mono,fontSize:10 },swipeControls:{flexDirection:"row",alignItems:"center",alignSelf:"center",gap:12,marginTop:4}, composerWrap:{borderTopColor:colors.hairline,borderTopWidth:.5,paddingHorizontal:10,paddingTop:7},pickerRow:{flexDirection:"row",gap:7,paddingBottom:6},pickerChip:{borderRadius:radii.pill,backgroundColor:colors.obsidian750,paddingHorizontal:10,paddingVertical:5,maxWidth:150},pickerText:{fontFamily:typography.sansMedium,color:colors.alabaster200,fontSize:11},composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 5, borderWidth:.5,borderColor:colors.hairline,borderRadius:24 },charCount:{fontFamily:typography.mono,fontSize:10,color:colors.muted,paddingBottom:7},sendButton:{width:36,height:36,borderRadius:radii.pill,alignItems:"center",justifyContent:"center",backgroundColor:colors.accent},stopButton:{backgroundColor:colors.danger}, editActions:{flexDirection:"row",justifyContent:"flex-end",gap:8,flexWrap:"wrap"}, editBtn:{minHeight:36,paddingHorizontal:14,borderRadius:radii.pill,alignItems:"center",justifyContent:"center",backgroundColor:colors.obsidian700}, editBtnText:{color:colors.white,fontFamily:typography.sansMedium,fontSize:12}, editPrimary:{backgroundColor:colors.accent}, emptyChat:{alignItems:"center",paddingVertical:48,gap:6,paddingHorizontal:24},emptyChatTitle:{color:colors.white,fontFamily:typography.sansMedium,fontSize:14,textAlign:"center"},emptyChatDetail:{color:colors.alabaster400,fontFamily:typography.sans,fontSize:12,lineHeight:18,textAlign:"center"} });
+
+const styles = StyleSheet.create({
+  emptyChat: { alignItems: "center", paddingVertical: 48, gap: 6, paddingHorizontal: 24 },
+  emptyChatTitle: { color: colors.white, fontFamily: typography.sansMedium, fontSize: 14, textAlign: "center" },
+  emptyChatDetail: { color: colors.alabaster400, fontFamily: typography.sans, fontSize: 12, lineHeight: 18, textAlign: "center" },
+});
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
