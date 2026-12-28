@@ -20,26 +20,38 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-na
 import { ChatMessageSegments } from "../../components/ChatMessageSegments";
 import { radii } from "../../theme/tokens";
 import * as Clipboard from "expo-clipboard";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const MessageRow = memo(function MessageRow({ item, text, mainName, sideAvatars, onLongPress, onSwipe }: { item: ChatMessage; text: string; mainName: string; sideAvatars?: Record<string, string>; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
-  const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
+const MessageRow = memo(function MessageRow({ item, text, mainName, sideAvatars, editing, editText, busyEdit, onEditText, onSaveEdit, onCancelEdit, onLongPress, onSwipe }: { item: ChatMessage; text: string; mainName: string; sideAvatars?: Record<string, string>; editing: boolean; editText: string; busyEdit: boolean; onEditText: (value: string) => void; onSaveEdit: (regenerate: boolean) => void; onCancelEdit: () => void; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
+  const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => !editing && item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
   const isUser = item.role === "USER";
   const segments = splitIntoChatSegments(text, isUser, { mainCharacterName: mainName });
+  const editControls = <View style={styles.editActions}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Cancel edit" onPress={onCancelEdit} style={styles.editBtn}><Text style={styles.editBtnText}>Cancel</Text></Pressable>
+    {isUser ? <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Save only" onPress={() => onSaveEdit(false)} style={styles.editBtn}><Text style={styles.editBtnText}>Save only</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Save and regenerate" disabled={busyEdit} onPress={() => onSaveEdit(true)} style={[styles.editBtn, styles.editPrimary, busyEdit && { opacity: .5 }]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save &amp; Regenerate</Text></Pressable>
+    </> : <Pressable accessibilityRole="button" accessibilityLabel="Save edit" onPress={() => onSaveEdit(false)} style={[styles.editBtn, styles.editPrimary]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save</Text></Pressable>}
+  </View>;
   return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow]} {...swipePan.panHandlers}>
     {!isUser && <Text style={styles.speakerLabel}>{mainName}</Text>}
-    <View style={styles.messageContent}><Pressable onLongPress={() => onLongPress(item)} delayLongPress={360} style={{ flex: 1 }}><ChatMessageSegments segments={segments} isUser={isUser} mainName={mainName} sideAvatars={sideAvatars} /></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Message actions" hitSlop={8} onPress={() => onLongPress(item)} style={styles.actionButton}><Ionicons name="ellipsis-horizontal" size={17} color={colors.alabaster400} /></Pressable></View>
-    <Text style={styles.meta}>{new Date(item.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {text.trim()?Math.ceil(text.trim().split(/\\s+/).length*1.35):0} tok</Text>
-    {item.role === "ASSISTANT" && item.swipes.length > 1 && <View style={styles.swipeControls}><Pressable accessibilityLabel="Previous response" onPress={() => onSwipe(item, 1)} hitSlop={8}><Ionicons name="chevron-back" size={16} color={colors.alabaster200}/></Pressable><Text style={styles.swipeHint}>{item.activeSwipeIndex + 1}/{item.swipes.length}</Text><Pressable accessibilityLabel="Next response" onPress={() => onSwipe(item, -1)} hitSlop={8}><Ionicons name="chevron-forward" size={16} color={colors.alabaster200}/></Pressable></View>}
+    {editing ? <View style={{ flex: 1, gap: 8, minWidth: 260 }}>
+      <Input value={editText} onChangeText={onEditText} multiline accessibilityLabel="Edit message content" placeholder="Edit message…" style={{ minHeight: 96, textAlignVertical: "top", paddingTop: 10 }} />
+      {editControls}
+    </View> : <View style={styles.messageContent}><Pressable onLongPress={() => onLongPress(item)} delayLongPress={360} style={{ flex: 1 }}><ChatMessageSegments segments={segments} isUser={isUser} mainName={mainName} sideAvatars={sideAvatars} /></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Message actions" hitSlop={8} onPress={() => onLongPress(item)} style={styles.actionButton}><Ionicons name="ellipsis-horizontal" size={17} color={colors.alabaster400} /></Pressable></View>}
+    {!editing && <Text style={styles.meta}>{new Date(item.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · {text.trim()?Math.ceil(text.trim().split(/\\s+/).length*1.35):0} tok</Text>}
+    {!editing && item.role === "ASSISTANT" && item.swipes.length > 1 && <View style={styles.swipeControls}><Pressable accessibilityLabel="Previous response" onPress={() => onSwipe(item, 1)} hitSlop={8}><Ionicons name="chevron-back" size={16} color={colors.alabaster200}/></Pressable><Text style={styles.swipeHint}>{item.activeSwipeIndex + 1}/{item.swipes.length}</Text><Pressable accessibilityLabel="Next response" onPress={() => onSwipe(item, -1)} hitSlop={8}><Ionicons name="chevron-forward" size={16} color={colors.alabaster200}/></Pressable></View>}
   </View>;
 });
 const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, onSend, onStop, persona, presets, activePresetId, onPersona, onPreset }: { draft: string; busy: boolean; onDraft: (value: string) => void; onSend: () => void; onStop: () => void; persona: string; presets: string[]; activePresetId?: string; onPersona: () => void; onPreset: () => void }) {
   const scale=useSharedValue(1);const pressStyle=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));const count=draft.length;return <View style={styles.composerWrap}><View style={styles.pickerRow}><Pressable onPress={onPersona} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>◉ {persona}</Text></Pressable><Pressable onPress={onPreset} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>✦ {activePresetId || presets[0] || "Preset"}</Text></Pressable></View><View style={styles.composer}><Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline style={{ flex: 1, maxHeight: layout.composeMaxHeight }} onSubmitEditing={onSend} />{count>0&&<Text style={styles.charCount}>{count}</Text>}<Pressable accessibilityRole="button" accessibilityLabel={busy ? "Stop generation" : "Send message"} onPress={busy ? onStop : onSend} onPressIn={()=>{scale.value=withSpring(.94)}} onPressOut={()=>{scale.value=withSpring(1)}}><Animated.View style={[styles.sendButton,pressStyle,busy&&styles.stopButton,{opacity:!busy&&!draft.trim()?.48:1}]}><Ionicons name={busy ? "stop" : "arrow-up"} size={19} color={colors.white}/></Animated.View></Pressable></View></View>;
 });
 type OutgoingQueueItem = { chatId: string; text: string; clientMessageId: string };
-const styles = StyleSheet.create({ messageRow: { maxWidth: "92%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, speakerLabel: { fontFamily: typography.sansMedium, color: colors.alabaster400, fontSize: 11, marginLeft: 4, marginBottom: 1 }, messageContent:{flexDirection:"row",alignItems:"flex-start",gap:4},actionButton:{paddingHorizontal:5,paddingVertical:4},meta:{color:colors.muted,fontFamily:typography.mono,fontSize:9,marginTop:3,marginHorizontal:4}, swipeHint: { color: colors.alabaster400, fontFamily:typography.mono,fontSize:10 },swipeControls:{flexDirection:"row",alignItems:"center",alignSelf:"center",gap:12,marginTop:4}, composerWrap:{borderTopColor:colors.hairline,borderTopWidth:.5,paddingHorizontal:10,paddingTop:7},pickerRow:{flexDirection:"row",gap:7,paddingBottom:6},pickerChip:{borderRadius:radii.pill,backgroundColor:colors.obsidian750,paddingHorizontal:10,paddingVertical:5,maxWidth:150},pickerText:{fontFamily:typography.sansMedium,color:colors.alabaster200,fontSize:11},composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 5, borderWidth:.5,borderColor:colors.hairline,borderRadius:24 },charCount:{fontFamily:typography.mono,fontSize:10,color:colors.muted,paddingBottom:7},sendButton:{width:36,height:36,borderRadius:radii.pill,alignItems:"center",justifyContent:"center",backgroundColor:colors.accent},stopButton:{backgroundColor:colors.danger} });
+const styles = StyleSheet.create({ messageRow: { maxWidth: "92%" }, userRow: { alignSelf: "flex-end" }, assistantRow: { alignSelf: "flex-start" }, speakerLabel: { fontFamily: typography.sansMedium, color: colors.alabaster400, fontSize: 11, marginLeft: 4, marginBottom: 1 }, messageContent:{flexDirection:"row",alignItems:"flex-start",gap:4},actionButton:{paddingHorizontal:5,paddingVertical:4},meta:{color:colors.muted,fontFamily:typography.mono,fontSize:9,marginTop:3,marginHorizontal:4}, swipeHint: { color: colors.alabaster400, fontFamily:typography.mono,fontSize:10 },swipeControls:{flexDirection:"row",alignItems:"center",alignSelf:"center",gap:12,marginTop:4}, composerWrap:{borderTopColor:colors.hairline,borderTopWidth:.5,paddingHorizontal:10,paddingTop:7},pickerRow:{flexDirection:"row",gap:7,paddingBottom:6},pickerChip:{borderRadius:radii.pill,backgroundColor:colors.obsidian750,paddingHorizontal:10,paddingVertical:5,maxWidth:150},pickerText:{fontFamily:typography.sansMedium,color:colors.alabaster200,fontSize:11},composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 5, borderWidth:.5,borderColor:colors.hairline,borderRadius:24 },charCount:{fontFamily:typography.mono,fontSize:10,color:colors.muted,paddingBottom:7},sendButton:{width:36,height:36,borderRadius:radii.pill,alignItems:"center",justifyContent:"center",backgroundColor:colors.accent},stopButton:{backgroundColor:colors.danger}, editActions:{flexDirection:"row",justifyContent:"flex-end",gap:8,flexWrap:"wrap"}, editBtn:{minHeight:36,paddingHorizontal:14,borderRadius:radii.pill,alignItems:"center",justifyContent:"center",backgroundColor:colors.obsidian700}, editBtnText:{color:colors.white,fontFamily:typography.sansMedium,fontSize:12}, editPrimary:{backgroundColor:colors.accent}, emptyChat:{alignItems:"center",paddingVertical:48,gap:6,paddingHorizontal:24},emptyChatTitle:{color:colors.white,fontFamily:typography.sansMedium,fontSize:14,textAlign:"center"},emptyChatDetail:{color:colors.alabaster400,fontFamily:typography.sans,fontSize:12,lineHeight:18,textAlign:"center"} });
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const a = useApp();
   const chat = a.chats.find((c) => c.id === id);
   const character = a.characters.find((c) => c.id === chat?.characterId);
@@ -52,6 +64,8 @@ export default function ChatScreen() {
   const [inspector, setInspector] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedTarget, setFailedTarget] = useState<ChatMessage | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const [nearLatest, setNearLatest] = useState(true);
   const userUid = a.user?.uid;
@@ -113,14 +127,14 @@ export default function ChatScreen() {
     await applyMemorySyncBatch(a.user.uid, chat.id, { liveState: data.liveState ? (typeof data.liveState === "string" ? data.liveState : JSON.stringify(data.liveState)) : undefined, pinnedAdd: Array.isArray(data.pinnedAdd) ? data.pinnedAdd : [], pinnedReplace: Array.isArray(data.pinnedReplace) ? data.pinnedReplace : [], existingMemories: memories });
   }
 
-  async function completeLast(mode: "regenerate" | "continue", target: ChatMessage) {
+  async function completeLast(mode: "regenerate" | "continue" | "new", target: ChatMessage | null, opts?: { history?: Array<{ role: "USER" | "ASSISTANT"; content: string }>; nextOrderIndex?: number }) {
     if (busy || !a.user || !chat || !character || !a.online) return;
     setError(null); setBusy(true); setStream("");
     const controller = new AbortController();
     streamAbortRef.current = controller;
     try {
-      const history = rows.filter((m) => m.orderIndex <= target.orderIndex).map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" }));
-      const promptHistory = mode === "continue" ? history : history.slice(0, -1);
+      const history = opts?.history ?? rows.filter((m) => m.orderIndex <= (target?.orderIndex ?? -1)).map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" }));
+      const promptHistory = mode === "continue" || mode === "new" ? history : history.slice(0, -1);
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: promptHistory, samplers, continueMode: mode === "continue" });
       const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
@@ -130,14 +144,18 @@ export default function ChatScreen() {
       if (!mountedRef.current || controller.signal.aborted) return;
       const generated = normalizeRoleplayAsterisks(result.content).trim();
       if (!generated) throw new Error("The model returned an empty reply.");
-      const swipes = [...target.swipes];
-      let active = target.activeSwipeIndex;
-      if (mode === "regenerate") { swipes.push(generated); if (swipes.length > 30) swipes.shift(); active = swipes.length - 1; }
-      else { const existing = swipes[active] || ""; swipes[active] = `${existing}${existing.endsWith(" ") || existing.endsWith("\n") ? "" : " "}${generated}`; }
       const now = Date.now();
-      setRows((prev) => prev.map((m) => m.id === target.id ? { ...m, swipes, activeSwipeIndex: active, updatedAt: now } : m));
-      await updateMessageSwipes(a.user.uid, chat.id, target.id, swipes, active, rows.at(-1)?.id === target.id ? swipes[active] : undefined, now);
-    } catch { if (mountedRef.current && !controller.signal.aborted) { setFailedTarget(target); setError("Yanıt alınamadı. Yeniden deneyebilirsin."); } }
+      if (mode === "new" || !target) {
+        await appendMessage(a.user.uid, chat.id, { role: "ASSISTANT", content: generated, orderIndex: opts?.nextOrderIndex ?? (rows.at(-1)?.orderIndex ?? -1) + 1 });
+      } else {
+        const swipes = [...target.swipes];
+        let active = target.activeSwipeIndex;
+        if (mode === "regenerate") { swipes.push(generated); if (swipes.length > 30) swipes.shift(); active = swipes.length - 1; }
+        else { const existing = swipes[active] || ""; swipes[active] = `${existing}${existing.endsWith(" ") || existing.endsWith("\n") ? "" : " "}${generated}`; }
+        setRows((prev) => prev.map((m) => m.id === target.id ? { ...m, swipes, activeSwipeIndex: active, updatedAt: now } : m));
+        await updateMessageSwipes(a.user.uid, chat.id, target.id, swipes, active, rows.at(-1)?.id === target.id ? swipes[active] : undefined, now);
+      }
+    } catch { if (mountedRef.current && !controller.signal.aborted) { if (target) setFailedTarget(target); setError("Yanıt alınamadı. Yeniden deneyebilirsin."); } }
     finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) { setStream(""); setBusy(false); } }
   }
   async function forkFrom(target: ChatMessage) {
@@ -149,10 +167,53 @@ export default function ChatScreen() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
+  function startEdit(item: ChatMessage) { setEditingId(item.id); setEditText(item.swipes[item.activeSwipeIndex] || item.swipes[0] || ""); }
+  function cancelEdit() { setEditingId(null); setEditText(""); }
+  async function saveEdit(msg: ChatMessage, index: number, regenerateAfter: boolean) {
+    const clean = editText.trim();
+    if (!clean || !a.user || !chat || busy) return;
+    void Haptics.selectionAsync();
+    const prevSwipes = msg.swipes; const prevUpdatedAt = msg.updatedAt;
+    const nextSwipes = [...msg.swipes]; nextSwipes[msg.activeSwipeIndex] = clean;
+    const now = Date.now();
+    const isLast = rows.at(-1)?.id === msg.id;
+    setRows((prev) => prev.map((m) => m.id === msg.id ? { ...m, swipes: nextSwipes, updatedAt: now } : m));
+    setEditingId(null); setEditText("");
+    try { await updateMessageSwipes(a.user.uid, chat.id, msg.id, nextSwipes, msg.activeSwipeIndex, isLast ? clean : undefined, now); }
+    catch (e) { if (mountedRef.current) { setRows((prev) => prev.map((m) => m.id === msg.id ? { ...m, swipes: prevSwipes, updatedAt: prevUpdatedAt } : m)); setError(String(e)); } return; }
+    if (regenerateAfter && msg.role === "USER" && !busy) {
+      const cutoff = chat.summaryUpToOrder ?? -1;
+      const historyUpToEdited: Array<{ role: "USER" | "ASSISTANT"; content: string }> = [
+        ...rows.slice(0, index).filter((m) => m.orderIndex > cutoff).map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })),
+        { role: "USER" as const, content: clean },
+      ];
+      const nextMsg = rows[index + 1];
+      if (nextMsg && nextMsg.role === "ASSISTANT") await completeLast("regenerate", nextMsg, { history: historyUpToEdited });
+      else await completeLast("new", null, { history: historyUpToEdited, nextOrderIndex: msg.orderIndex + 1 });
+    }
+  }
+  const saveEditRef = useRef(saveEdit); saveEditRef.current = saveEdit;
   function messageActions(item: ChatMessage) {
+    if (item.role === "USER") {
+      const editAction = { text: "Edit", onPress: () => startEdit(item) };
+      const text0 = item.swipes[item.activeSwipeIndex] || item.swipes[0] || "";
+      const pinned0 = memories.find((m) => m.text === text0);
+      const rest: Array<{ text: string; onPress: () => void; style?: "destructive" }> = [
+        { text: "Copy", onPress: () => { void Clipboard.setStringAsync(text0); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } },
+        editAction,
+        { text: "Fork", onPress: () => void forkFrom(item) },
+        pinned0 ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned0.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text0, "USER") },
+        { text: "Delete", style: "destructive", onPress: () => { if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } },
+      ];
+      Alert.alert("Message actions", undefined, [...rest, { text: "Cancel", style: "cancel" }]);
+      return;
+    }
+    messageActionsAI(item);
+  }
+  function messageActionsAI(item: ChatMessage) {
     const text = item.swipes[item.activeSwipeIndex] || item.swipes[0] || "";
     const pinned = memories.find((m) => m.text === text);
-    const actions: Array<{ text: string; onPress: () => void; style?: "destructive" }> = [{ text: "Copy", onPress: () => void Clipboard.setStringAsync(text) }];
+    const actions: Array<{ text: string; onPress: () => void; style?: "destructive" }> = [{ text: "Copy", onPress: () => { void Clipboard.setStringAsync(text); void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } }];
     if (item.role === "ASSISTANT" && rows.at(-1)?.id === item.id) actions.push({ text: "Regenerate", onPress: () => void completeLast("regenerate", item) }, { text: "Continue", onPress: () => void completeLast("continue", item) });
     actions.push({ text: "Fork", onPress: () => void forkFrom(item) });
     actions.push(pinned ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text, item.role === "USER" ? "USER" : "AI") });
@@ -171,7 +232,7 @@ export default function ChatScreen() {
     setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
     void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => { if (mountedRef.current) setError(String(e)); });
   }, [busy, a.user, chat, rows]);
-  const renderMessageItem = useCallback(({ item }: { item: ChatMessage }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} mainName={character?.name || "Assistant"} sideAvatars={character?.sideCharacterAvatars} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage, character]);
+  const renderMessageItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} mainName={character?.name || "Assistant"} sideAvatars={character?.sideCharacterAvatars} editing={editingId === item.id} editText={editingId === item.id ? editText : ""} busyEdit={busy} onEditText={setEditText} onSaveEdit={(regenerate) => void saveEditRef.current(item, index, regenerate)} onCancelEdit={cancelEdit} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage, character, editingId, editText, busy]);
 
   async function sendMessage(text: string, queueOnFailure = true, clientMessageId?: string): Promise<boolean> {
     if (!text || busy || !a.user || !chat || !character) return false;
@@ -259,11 +320,13 @@ export default function ChatScreen() {
     <View style={{ flex: 1, paddingTop: 8 }}>
       <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => router.push("/(tabs)/characters")} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
-      {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} onScroll={handleScroll} scrollEventThrottle={100} onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
+      {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={100} onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
       {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&<View style={{marginHorizontal:16,marginBottom:8,alignSelf:"flex-start",paddingHorizontal:14,paddingVertical:10,borderRadius:18,backgroundColor:colors.assistantBubble}}><ActivityIndicator size="small" color={colors.accent}/></View>}
       {failedTarget && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", backgroundColor: colors.assistantBubble, borderRadius: 18, paddingHorizontal: 13 }}><Pressable testID="chat-stream-retry" accessibilityRole="button" accessibilityLabel="Yanıt alınamadı — tekrar dene" onPress={() => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); }} style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: colors.accentTint, fontSize: 13 }}>Yanıt alınamadı — tekrar dene</Text></Pressable></View>}
       {!nearLatest && <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest message" onPress={jumpToLatest} style={{ position: "absolute", right: 18, bottom: 76, zIndex: 2, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong }}><Text style={{ color: colors.alabaster200, fontSize: 12 }}>↓ Latest</Text></Pressable>}
-      <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} onStop={handleStop} persona={a.activePersona?.name || "User"} presets={a.presets.map((p) => p.name)} activePresetId={a.activePreset?.name} onPersona={choosePersona} onPreset={choosePreset} />
+      <View style={{ paddingBottom: insets.bottom }}>
+        <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} onStop={handleStop} persona={a.activePersona?.name || "User"} presets={a.presets.map((p) => p.name)} activePresetId={a.activePreset?.name} onPersona={choosePersona} onPreset={choosePreset} />
+      </View>
     </View>
     <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} breakdown={contextBreakdown} />
   </KeyboardAvoidingView>;
