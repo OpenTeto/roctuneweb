@@ -3,14 +3,15 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, PanResponder, Platform,
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state/AppContext";
-import { Input, Button, Avatar, AppText, ErrorNotice, SkeletonRows } from "../../ui";
+import { Input, Button, AppText, ErrorNotice, SkeletonRows } from "../../ui";
 import { colors, typography, layout } from "../../theme/tokens";
 import { fetchMessagePage, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage, deleteSingleMessage } from "../../lib/schema";
 import type { ChatMessage, ChatMemory } from "../../lib/schema";
-import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, splitIntoChatSegments } from "../../lib/llm/config";
+import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, splitIntoChatSegments, type ContextBreakdown } from "../../lib/llm/config";
 import { fetchWithAppwriteAuth, fetchWithAppwriteAuthStream } from "../../lib/appwrite/client";
 import { consumeChatSSE } from "../../lib/llm/sse";
 import { InspectorSheet } from "../../components/InspectorSheet";
+import { ChatHeader } from "../../components/ChatHeader";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -70,6 +71,28 @@ export default function ChatScreen() {
     return () => { live = false; unsub(); unsubMem(); };
   }, [id, userUid]);
   const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })), [rows]);
+  const contextBreakdown = useMemo<ContextBreakdown | null>(() => {
+    if (!chat || !character) return null;
+    const limits = a.tierSnapshot.limits;
+    const base = a.activePreset || DEFAULT_SAMPLERS;
+    const samplers = chat.useSamplerOverride
+      ? { ...base, temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride }
+      : base;
+    const effectiveSamplers = { ...samplers, contextLimit: Math.min(samplers.contextLimit, limits.contextLimit) };
+    return buildPromptMessages({
+      writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN",
+      styleOverride: chat.styleOverride,
+      customSystemPrompt: a.settings?.customSystemPrompt || "",
+      character,
+      persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null,
+      memorySummary: chat.memorySummary,
+      pinnedMemories: memories.map((m) => m.text),
+      liveState: chat.liveState,
+      authorsNote: chat.authorsNote,
+      messages: userMessages,
+      samplers: effectiveSamplers,
+    }).breakdown;
+  }, [chat, character, a.tierSnapshot.limits, a.activePreset, a.settings?.writingStyle, a.settings?.customSystemPrompt, a.activePersona, memories, userMessages]);
   const messageKeyExtractor = useCallback((m: ChatMessage) => m.id, []);
   const handleDraft = useCallback((value: string) => setDraft(value), []);
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -234,7 +257,7 @@ export default function ChatScreen() {
   if (!chat || !character) return <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, backgroundColor: colors.black }}><Text style={{ color: colors.alabaster200 }}>This chat is unavailable.</Text><Button title="Back to chats" onPress={() => router.back()} /></View>;
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: 8 }}>
-      <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 12, borderBottomColor: colors.hairline, borderBottomWidth: .5 }}><Ionicons name="chevron-back" size={25} color={colors.accent} onPress={() => router.back()} /><Avatar character={character} size="sm" /><View style={{ flex: 1 }}><Text style={{ color: colors.white, fontFamily: typography.sansSemiBold }}>{chat.title}</Text><Text style={{ color: colors.alabaster400, fontSize: 11 }}>{character.name}</Text></View><Text style={{ color: colors.accent, fontFamily: typography.mono, fontSize: 11 }}>{a.tierSnapshot.remaining === null ? "∞" : a.tierSnapshot.remaining}</Text><Ionicons name="share-outline" size={21} color={colors.accent} onPress={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} /><Ionicons name="options-outline" size={22} color={colors.accent} onPress={() => setInspector(true)} /></View>
+      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => router.push("/(tabs)/characters")} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16, gap: 12 }} renderItem={renderMessageItem} onScroll={handleScroll} scrollEventThrottle={100} onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
       {!!stream && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&<View style={{marginHorizontal:16,marginBottom:8,alignSelf:"flex-start",paddingHorizontal:14,paddingVertical:10,borderRadius:18,backgroundColor:colors.assistantBubble}}><ActivityIndicator size="small" color={colors.accent}/></View>}
