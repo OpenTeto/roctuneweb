@@ -92,6 +92,7 @@ export default function LoginScreen() {
           <View style={styles.segment}>
             {(["signin", "signup"] as const).map((m) => (
               <Pressable
+                testID={`login-mode-${m}`}
                 key={m}
                 onPress={() => {
                   setMode(m);
@@ -142,6 +143,8 @@ export default function LoginScreen() {
           </View>
 
           <TextInput
+            testID="login-email"
+            accessibilityLabel="Email address"
             value={email}
             onChangeText={setEmail}
             placeholder="name@example.com"
@@ -157,6 +160,8 @@ export default function LoginScreen() {
 
           <View style={styles.passwordRow}>
             <TextInput
+              testID="login-password"
+              accessibilityLabel="Password"
               value={password}
               onChangeText={setPassword}
               placeholder={isSignin ? "Required" : "8 characters or more"}
@@ -170,6 +175,7 @@ export default function LoginScreen() {
               editable={busy === null}
             />
             <Pressable
+              testID="login-password-visibility"
               onPress={() => setShowPassword((v) => !v)}
               style={styles.eye}
               accessibilityLabel={showPassword ? "Hide password" : "Show password"}
@@ -183,6 +189,7 @@ export default function LoginScreen() {
           </View>
 
           <Pressable
+            testID="login-submit"
             onPress={() => void handleSubmit()}
             disabled={busy !== null || !email.trim() || !password}
             style={[
@@ -207,6 +214,7 @@ export default function LoginScreen() {
           </Pressable>
 
           <Pressable
+            testID="login-guest"
             onPress={() => void handleGuest()}
             disabled={busy !== null}
             style={[styles.button, styles.buttonGhost]}
