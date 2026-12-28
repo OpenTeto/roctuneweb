@@ -71,7 +71,7 @@ export function ChatHeader({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Show character ${character.name}`}
-          accessibilityHint="Opens the character tab"
+          accessibilityHint="Opens character details"
           onPress={onShowCharacter}
           style={styles.avatarButton}
         >

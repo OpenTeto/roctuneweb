@@ -13,6 +13,7 @@ import { consumeChatSSE } from "../../lib/llm/sse";
 import { InspectorSheet } from "../../components/InspectorSheet";
 import { ChatHeader } from "../../components/ChatHeader";
 import { TextPromptModal } from "../../components/TextPromptModal";
+import { CharacterDetailSheet } from "../../components/CharacterDetailSheet";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -68,6 +69,7 @@ export default function ChatScreen() {
   const [streamTarget, setStreamTarget] = useState<{ id: string; mode: "regenerate" | "continue" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [inspector, setInspector] = useState(false);
+  const [characterDetail, setCharacterDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedTarget, setFailedTarget] = useState<ChatMessage | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -343,7 +345,7 @@ export default function ChatScreen() {
   if (!chat || !character) return <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, backgroundColor: colors.black }}><Text style={{ color: colors.alabaster200 }}>This chat is unavailable.</Text><Button title="Back to chats" onPress={() => router.back()} /></View>;
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: 8 }}>
-      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => router.push("/(tabs)/characters")} onRename={() => setRenaming(true)} onDelete={confirmDeleteChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
+      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={100} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
       {!!stream && !streamTarget && <View style={{ marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", maxWidth: "88%", backgroundColor: colors.assistantBubble, borderRadius: 18, padding: 13 }}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&!streamTarget&&<View style={{marginHorizontal:16,marginBottom:8,alignSelf:"flex-start",paddingHorizontal:14,paddingVertical:10,borderRadius:18,backgroundColor:colors.assistantBubble}}><ActivityIndicator size="small" color={colors.accent}/></View>}
@@ -353,6 +355,7 @@ export default function ChatScreen() {
         <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} onStop={handleStop} persona={a.activePersona?.name || "User"} presets={a.presets.map((p) => p.name)} activePresetId={a.activePreset?.name} onPersona={choosePersona} onPreset={choosePreset} />
       </View>
     </View>
+    <CharacterDetailSheet visible={characterDetail} character={character ?? null} onClose={() => setCharacterDetail(false)} />
     <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} breakdown={contextBreakdown} />
     <TextPromptModal visible={renaming} title="Rename chat" placeholder="Conversation title" initialValue={chat.title} confirmLabel="Rename" onCancel={() => setRenaming(false)} onConfirm={async (next) => { const clean = next.trim(); setRenaming(false); if (!clean || clean === chat.title) return; try { await a.renameChat(chat.id, clean); } catch (e) { if (mountedRef.current) setError(String(e)); } }} />
   </KeyboardAvoidingView>;
