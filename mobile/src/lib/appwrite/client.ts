@@ -308,7 +308,7 @@ export async function fetchWithAppwriteAuth(
   const buildInit = (jwt: string): RequestInit => {
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${jwt}`);
-    if (path.startsWith("/api/llm/")) headers.set("X-Norys-Client", "expo");
+    headers.set("X-Norys-Client", "expo"); // every /api/* call: tier grant + analytics (server gated by env flag)
     return { ...init, headers };
   };
 
@@ -336,7 +336,7 @@ export async function fetchWithAppwriteAuthStream(
   const buildInit = (jwt: string) => {
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${jwt}`);
-    if (path.startsWith("/api/llm/")) headers.set("X-Norys-Client", "expo");
+    headers.set("X-Norys-Client", "expo"); // every /api/* call: tier grant + analytics (server gated by env flag)
     return { ...init, headers, signal: init?.signal ?? undefined };
   };
 

@@ -1,10 +1,11 @@
 import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { CharacterCard } from "../lib/schema";
 import type { UserTierSnapshot } from "../lib/tiers/config";
 import type { ContextBreakdown } from "../lib/llm/config";
 import { ContextTokenMeter } from "./ContextTokenMeter";
+import { showChatTitleActions } from "./chat/chatActions";
 import { Avatar } from "../ui";
 import { colors, radii, typography } from "../theme/tokens";
 
@@ -48,18 +49,8 @@ export function ChatHeader({
           ? colors.warning
           : colors.alabaster200;
 
-  // Mirrors web ChatView's session menu semantics (rename / delete) using the
-  // same native action sheet pattern as message actions. Rename opens a modal
-  // and Delete opens a second Alert, so both wait for the sheet to finish
-  // dismissing (Android drops a modal opened while an Alert is still closing).
-  // Deferring one frame via setTimeout is enough on both platforms.
-  const afterSheet = (fn: () => void) => () => { setTimeout(fn, 250); };
   const onTitleActions = () => {
-    Alert.alert(title, undefined, [
-      { text: "Rename chat", onPress: afterSheet(onRename) },
-      { text: "Delete chat", style: "destructive", onPress: afterSheet(onDelete) },
-      { text: "Cancel", style: "cancel" },
-    ]);
+    showChatTitleActions({ title, onRename, onDelete });
   };
 
   return (

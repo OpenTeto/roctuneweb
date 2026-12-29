@@ -20,6 +20,7 @@ export const colors = {
   // alabaster scale (text)
   white: "#FFFFFF",
   alabaster200: "#EBEBF5",
+  alabaster250: "#AEAEB2",
   alabaster300: "#A1A1AA",
   alabaster400: "#8E8E93",
   muted: "#636366",
@@ -30,9 +31,13 @@ export const colors = {
   accentBright: "#409CFF",
   accentTint: "#64B5FF",
   accentDeep: "#007AFF",
+  /** Web auth scene italic accent (#c8dcff) and active Discover pill (#F5F5F7). */
+  accentSoft: "#C8DCFF",
+  frost: "#F5F5F7",
 
   // semantic
   danger: "#FF453A",
+  dangerBright: "#FF6961",
   dangerSoft: "rgba(255, 69, 58, 0.14)",
   success: "#30D158",
   successSoft: "rgba(48, 209, 88, 0.14)",
