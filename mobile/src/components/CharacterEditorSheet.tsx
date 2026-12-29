@@ -615,29 +615,6 @@ function CharacterEditorForm({
                     Optional · auto-loaded into every new chat with distinct voices
                   </Text>
                 </View>
-                {sideCharacters.length < MAX_SIDE_CHARACTERS ? (
-                  <Pressable
-                    testID="character-editor-npc-add"
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      showNpcForm && !editingNpcName ? "Cancel" : "Add side character"
-                    }
-                    hitSlop={8}
-                    onPress={() => {
-                      if (showNpcForm && !editingNpcName) {
-                        setShowNpcForm(false);
-                      } else {
-                        setEditingNpcName(null);
-                        setNpcDraft(EMPTY_NPC_DRAFT);
-                        setShowNpcForm(true);
-                      }
-                    }}
-                  >
-                    <Text style={st.npcAddText}>
-                      {showNpcForm && !editingNpcName ? "Cancel" : "Add"}
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
 
               {sideCharacters.length === 0 && !showNpcForm ? (
@@ -676,10 +653,12 @@ function CharacterEditorForm({
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={st.npcName} numberOfLines={1}>
                         {npc.name}
-                        {npc.role ? (
-                          <Text style={st.npcRole}>{`  ${npc.role}`}</Text>
-                        ) : null}
                       </Text>
+                      {npc.role ? (
+                        <Text style={st.npcRole} numberOfLines={1}>
+                          {npc.role}
+                        </Text>
+                      ) : null}
                       {npc.personality ? (
                         <Text style={st.npcPersonality}>{npc.personality}</Text>
                       ) : null}
@@ -700,17 +679,20 @@ function CharacterEditorForm({
                         }}
                         style={st.npcIconBtn}
                       >
-                        <Text style={st.npcIconText}>Edit</Text>
+                        <Ionicons name="pencil-outline" size={17} color={colors.alabaster200} />
                       </Pressable>
                       <Pressable
                         testID={`character-editor-npc-remove-${npc.name}`}
                         accessibilityRole="button"
                         accessibilityLabel={`Remove ${npc.name}`}
                         hitSlop={6}
-                        onPress={() => removeNpc(npc.name)}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          removeNpc(npc.name);
+                        }}
                         style={st.npcIconBtn}
                       >
-                        <Text style={[st.npcIconText, { color: colors.danger }]}>Remove</Text>
+                        <Ionicons name="trash-outline" size={17} color={colors.danger} />
                       </Pressable>
                     </View>
                   </View>
@@ -780,6 +762,24 @@ function CharacterEditorForm({
                     </Pressable>
                   </View>
                 </View>
+              ) : null}
+
+              {sideCharacters.length < MAX_SIDE_CHARACTERS && !showNpcForm ? (
+                <Pressable
+                  testID="character-editor-npc-add"
+                  accessibilityRole="button"
+                  accessibilityLabel="Add side character"
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setEditingNpcName(null);
+                    setNpcDraft(EMPTY_NPC_DRAFT);
+                    setShowNpcForm(true);
+                  }}
+                  style={st.npcAddRow}
+                >
+                  <Ionicons name="add" size={16} color={colors.alabaster300} />
+                  <Text style={st.npcAddRowText}>Add character</Text>
+                </Pressable>
               ) : null}
             </View>
             </EditorSection>
@@ -1017,22 +1017,39 @@ const st = StyleSheet.create({
     gap: spacing.md,
   },
   npcAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     backgroundColor: colors.obsidian600,
   },
   npcAvatarImg: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
   },
   npcAvatarText: {
     color: colors.alabaster200,
     fontFamily: typography.sansSemiBold,
-    fontSize: 11,
+    fontSize: 13,
+  },
+  npcAddRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.obsidian500,
+    marginTop: 4,
+  },
+  npcAddRowText: {
+    color: colors.alabaster300,
+    fontFamily: typography.sansMedium,
+    fontSize: 13,
   },
   aiBox: {
     gap: spacing.sm,
@@ -1106,13 +1123,8 @@ const st = StyleSheet.create({
   },
   npcTitle: {
     color: colors.white,
-    fontFamily: typography.sansMedium,
-    fontSize: 13.5,
-  },
-  npcAddText: {
-    color: colors.accent,
     fontFamily: typography.sansSemiBold,
-    fontSize: 13,
+    fontSize: 13.5,
   },
   npcEmpty: {
     fontStyle: "italic",
@@ -1120,8 +1132,8 @@ const st = StyleSheet.create({
   },
   npcRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
+    alignItems: "center",
+    gap: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairline,
     paddingTop: spacing.sm,
@@ -1143,13 +1155,11 @@ const st = StyleSheet.create({
     lineHeight: 17,
   },
   npcIconBtn: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  npcIconText: {
-    color: colors.alabaster400,
-    fontFamily: typography.sansMedium,
-    fontSize: 12,
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.full,
   },
   npcForm: {
     borderTopWidth: StyleSheet.hairlineWidth,
