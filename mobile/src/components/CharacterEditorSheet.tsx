@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Image } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useApp } from "../state/AppContext";
 import { Avatar, Button, ErrorNotice, Input, SegmentedControl } from "../ui";
 import { APPLE_AVATAR_SWATCHES, resolveAvatarColorHex } from "../lib/avatar";
@@ -21,9 +23,10 @@ import { normalizeNpcProfiles, type NpcProfile } from "../lib/llm/config";
 import { pickCardAvatar, pickNpcAvatar, sideCharacterAvatarKey } from "../lib/avatarImage";
 import { getSideCharacterAvatar, type SideCharacterAvatarMap } from "../lib/chat/npcAvatars";
 import type { CardType, CharacterCard, CharacterCardInput } from "../lib/schema";
-import { colors, radii, spacing, typography } from "../theme/tokens";
+import { colors, motion, radii, spacing, typography } from "../theme/tokens";
 
 const MAX_SIDE_CHARACTERS = 6;
+type EditorSectionKey = "core" | "roleplay" | "advanced";
 const EMPTY_NPC_DRAFT: NpcProfile = {
   name: "",
   role: "",
@@ -145,6 +148,15 @@ function CharacterEditorForm({
   const [pickingNpcKey, setPickingNpcKey] = useState<string | null>(null);
   const [aiIdea, setAiIdea] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [openSections, setOpenSections] = useState<Record<EditorSectionKey, boolean>>({
+    core: true,
+    roleplay: true,
+    advanced: false,
+  });
+  const toggleSection = (key: EditorSectionKey) => {
+    void Haptics.selectionAsync();
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   /** Web CardEditorModal "Draft fields from a short prompt" helper. */
   const handleAiDraft = async () => {
@@ -362,6 +374,7 @@ function CharacterEditorForm({
           </View>
 
           <ScrollView
+            style={st.scroll}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={st.form}
             showsVerticalScrollIndicator={false}
@@ -494,6 +507,11 @@ function CharacterEditorForm({
               testID="character-editor-name"
             />
 
+            <EditorSection
+              title="Core"
+              open={openSections.core}
+              onToggle={() => toggleSection("core")}
+            >
             <Input
               label="Tagline"
               value={tagline}
@@ -521,6 +539,13 @@ function CharacterEditorForm({
               style={st.multiline}
             />
 
+            </EditorSection>
+
+            <EditorSection
+              title="Roleplay"
+              open={openSections.roleplay}
+              onToggle={() => toggleSection("roleplay")}
+            >
             <Input
               label="Appearance"
               value={appearance}
@@ -569,16 +594,6 @@ function CharacterEditorForm({
               multiline
               maxLength={8000}
               style={[st.multiline, st.mono]}
-            />
-
-            <Input
-              label="System prompt / custom card rules"
-              value={customRules}
-              onChangeText={setCustomRules}
-              placeholder="Optional formatting or lore constraints…"
-              multiline
-              maxLength={6000}
-              style={st.multiline}
             />
 
             {/* Optional side characters — web CardEditorModal NPC section */}
@@ -759,7 +774,25 @@ function CharacterEditorForm({
                 </View>
               ) : null}
             </View>
+            </EditorSection>
 
+            <EditorSection
+              title="Advanced"
+              open={openSections.advanced}
+              onToggle={() => toggleSection("advanced")}
+            >
+              <Input
+                label="System prompt / custom card rules"
+                value={customRules}
+                onChangeText={setCustomRules}
+                placeholder="Optional formatting or lore constraints…"
+                multiline
+                maxLength={6000}
+                style={st.multiline}
+              />
+            </EditorSection>
+          </ScrollView>
+          <View style={st.footer}>
             <Button
               title={busy ? "Saving…" : initialCard ? "Save changes" : "Save card"}
               kind="primary"
@@ -768,14 +801,97 @@ function CharacterEditorForm({
               testID="character-editor-save"
               onPress={() => void handleSave()}
             />
-          </ScrollView>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+function SectionChevron({ open }: { open: boolean }) {
+  const rotation = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    rotation.value = withTiming(open ? 1 : 0, {
+      duration: motion.timingFast,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [open, rotation]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value * 180}deg` }],
+  }));
+  return (
+    <Animated.View style={style}>
+      <Ionicons name="chevron-down" size={16} color={colors.alabaster400} />
+    </Animated.View>
+  );
+}
+
+/** Collapsible group; children stay mounted (hidden via layout) so inputs keep focus state. */
+function EditorSection({
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={st.section}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title} section`}
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={st.sectionHead}
+      >
+        <Text style={[st.sectionTitle, open && st.sectionTitleOpen]}>{title}</Text>
+        <SectionChevron open={open} />
+      </Pressable>
+      <View style={[st.sectionBody, !open && { display: "none" }]}>{children}</View>
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
+  scroll: { flexShrink: 1 },
+  footer: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+    backgroundColor: colors.obsidian800,
+  },
+  section: {
+    backgroundColor: colors.obsidian850,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    overflow: "hidden",
+  },
+  sectionHead: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  sectionTitle: {
+    color: colors.alabaster400,
+    fontFamily: typography.sansMedium,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  sectionTitleOpen: { color: colors.accentTint },
+  sectionBody: {
+    gap: spacing.lg,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    paddingTop: 2,
+  },
   scrim: {
     flex: 1,
     justifyContent: "flex-end",
