@@ -15,6 +15,7 @@ import { ChatHeader } from "../../components/ChatHeader";
 import { TextPromptModal } from "../../components/TextPromptModal";
 import { confirmDeleteChat } from "../../components/chat/chatActions";
 import { CharacterDetailSheet } from "../../components/CharacterDetailSheet";
+import { CharacterEditorSheet } from "../../components/CharacterEditorSheet";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -61,6 +62,7 @@ export default function ChatScreen() {
   const [busy, setBusy] = useState(false);
   const [inspector, setInspector] = useState(false);
   const [characterDetail, setCharacterDetail] = useState(false);
+  const [characterEdit, setCharacterEdit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedTarget, setFailedTarget] = useState<ChatMessage | null>(null);
   const [failedSend, setFailedSend] = useState<{ history: Array<{ role: "USER" | "ASSISTANT"; content: string }>; nextOrderIndex: number } | null>(null);
@@ -463,7 +465,8 @@ export default function ChatScreen() {
         <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} onStop={handleStop} persona={a.activePersona?.name || "User"} presets={a.presets.map((p) => p.name)} activePresetId={a.activePreset?.name} onPersona={choosePersona} onPreset={choosePreset} />
       </View>
     </View>
-    <CharacterDetailSheet visible={characterDetail} character={character ?? null} onClose={() => setCharacterDetail(false)} />
+    <CharacterDetailSheet visible={characterDetail} character={character ?? null} onClose={() => setCharacterDetail(false)} onEdit={() => { setCharacterDetail(false); setCharacterEdit(true); }} />
+    <CharacterEditorSheet visible={characterEdit} initialCard={character ?? null} onClose={() => setCharacterEdit(false)} />
     <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} breakdown={contextBreakdown} autoMemory={autoMemory} autoSummary={autoSummary} onToggleAutoMemory={setAutoMemory} onToggleAutoSummary={setAutoSummary} />
     <TextPromptModal visible={renaming} title="Rename chat" placeholder="Conversation title" initialValue={chat.title} confirmLabel="Rename" onCancel={() => setRenaming(false)} onConfirm={async (next) => { const clean = next.trim(); setRenaming(false); if (!clean || clean === chat.title) return; try { await a.renameChat(chat.id, clean); } catch (e) { if (mountedRef.current) setError(String(e)); } }} />
   </KeyboardAvoidingView>;

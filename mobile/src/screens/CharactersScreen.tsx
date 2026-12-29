@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -15,21 +15,31 @@ import {
   SearchField,
   Spinner,
 } from "../ui";
-import { CreateCharacterSheet } from "../components/CreateCharacterSheet";
+import { CharacterEditorSheet } from "../components/CharacterEditorSheet";
 import { CharacterDetailSheet } from "../components/CharacterDetailSheet";
-import { deleteCharacterCard, type CharacterCard } from "../lib/schema";
-import { colors, radii, typography } from "../theme/tokens";
+import { fetchWithAppwriteAuth } from "../lib/appwrite/client";
+import { reportClientError } from "../lib/errors";
+import { deleteCharacterCard, type CharacterCard, type CharacterCardInput } from "../lib/schema";
+import { colors, radii, spacing, typography } from "../theme/tokens";
 
 /**
  * Characters tab — port of web `StudioView.tsx` roster anatomy:
- * `Characters (N)` header with subtitle + New card action, search field,
- * and rows with avatar, name, tagline (falls back to scenario) and tag chips.
- * Tap opens the shared detail sheet; the web master-detail edit dossier does
- * not exist on mobile yet (see HANDOFF round 12).
+ * `Characters (N)` header with subtitle + New card action, the quick
+ * generate strip ("Describe a character and story premise to draft…" →
+ * Generate & review → `/api/llm/generate` → editor prefilled with the draft),
+ * search field, and rows with avatar, name, tagline (falls back to scenario)
+ * and tag chips. Tap opens the shared detail sheet; the pencil (and the
+ * detail sheet's Edit character action) opens the full character editor,
+ * matching web's CardEditorModal.
  */
 export function CharactersScreen() {
   const a = useApp();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<CharacterCard | null>(null);
+  const [quickIdea, setQuickIdea] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Partial<CharacterCardInput> | null>(null);
   const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<CharacterCard | null>(null);
 
@@ -44,6 +54,47 @@ export function CharactersScreen() {
       return haystack.includes(q);
     });
   }, [a.myCharacters, search]);
+
+  const openCreate = () => {
+    setDraft(null);
+    setEditing(null);
+    setCreating(true);
+  };
+
+  const openEdit = (c: CharacterCard) => {
+    setDraft(null);
+    setEditing(c);
+    setDetail(null);
+  };
+
+  const handleQuickGenerate = async () => {
+    const idea = quickIdea.trim();
+    if (!idea || generating) return;
+    setGenerating(true);
+    setGenError(null);
+    try {
+      const res = await fetchWithAppwriteAuth("/api/llm/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardType: "CHARACTER", idea }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        card?: Partial<CharacterCardInput>;
+      };
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      if (data?.card) {
+        setEditing(null);
+        setDraft(data.card);
+        setCreating(true);
+        setQuickIdea("");
+      }
+    } catch (err) {
+      setGenError(reportClientError("NOR-302", err));
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const confirmDelete = (c: CharacterCard) => {
     Alert.alert(
@@ -73,8 +124,41 @@ export function CharactersScreen() {
         title={`Characters (${a.myCharacters.length})`}
         subtitle="Shared across all accounts · Generate from a short prompt or open a card to edit and start a chat"
         action="New card"
-        onAction={() => setCreating(true)}
+        onAction={openCreate}
       />
+
+      {/* Quick generate strip — web StudioView header form */}
+      <View style={st.quickWrap}>
+        <Ionicons name="pencil-outline" size={15} color={colors.accent} style={st.quickIcon} />
+        <TextInput
+          testID="characters-quick-idea"
+          accessibilityLabel="Generate character and story from prompt"
+          value={quickIdea}
+          onChangeText={setQuickIdea}
+          placeholder="Describe a character and story premise to draft…"
+          placeholderTextColor={colors.alabaster400}
+          style={st.quickInput}
+          editable={!generating}
+          returnKeyType="send"
+          onSubmitEditing={() => void handleQuickGenerate()}
+        />
+        <Pressable
+          testID="characters-quick-generate"
+          accessibilityRole="button"
+          accessibilityLabel="Generate & review"
+          disabled={generating || !quickIdea.trim()}
+          onPress={() => void handleQuickGenerate()}
+          style={[
+            st.quickBtn,
+            (generating || !quickIdea.trim()) && { opacity: 0.5 },
+          ]}
+        >
+          <Text style={st.quickBtnText}>
+            {generating ? "Generating…" : "Generate & review"}
+          </Text>
+        </Pressable>
+      </View>
+      {genError ? <ErrorNotice message={genError} /> : null}
 
       {!a.dataReady ? (
         <Spinner />
@@ -95,7 +179,7 @@ export function CharactersScreen() {
         <EmptyState
           title="No characters yet"
           detail="Write a premise above to draft one with AI, or click New card to create one manually."
-          action={<Button title="New card" onPress={() => setCreating(true)} />}
+          action={<Button title="New card" onPress={openCreate} />}
         />
       ) : null}
 
@@ -140,6 +224,16 @@ export function CharactersScreen() {
                 ) : null}
               </View>
               <Pressable
+                testID={`char-edit-${c.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${c.name}`}
+                hitSlop={8}
+                onPress={() => openEdit(c)}
+                style={st.iconBtn}
+              >
+                <Ionicons name="pencil-outline" size={18} color={colors.alabaster200} />
+              </Pressable>
+              <Pressable
                 testID={`char-start-chat-${c.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`Start chat with ${c.name}`}
@@ -164,7 +258,19 @@ export function CharactersScreen() {
         </Card>
       ) : null}
 
-      <CreateCharacterSheet visible={creating} onClose={() => setCreating(false)} />
+      <CharacterEditorSheet
+        visible={creating}
+        initialDraft={draft}
+        onClose={() => {
+          setCreating(false);
+          setDraft(null);
+        }}
+      />
+      <CharacterEditorSheet
+        visible={!!editing}
+        initialCard={editing}
+        onClose={() => setEditing(null)}
+      />
       <CharacterDetailSheet
         visible={!!detail}
         character={detail}
@@ -172,12 +278,50 @@ export function CharactersScreen() {
         onStartChat={() => {
           if (detail) startChat(detail);
         }}
+        onEdit={() => {
+          if (detail) openEdit(detail);
+        }}
       />
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
+  quickWrap: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.obsidian800,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    paddingLeft: spacing.md,
+    paddingRight: 6,
+    paddingVertical: 6,
+  },
+  quickIcon: { marginRight: 2 },
+  quickInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.white,
+    fontFamily: typography.sans,
+    fontSize: 14,
+    paddingVertical: 6,
+  },
+  quickBtn: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: radii.pill,
+    backgroundColor: colors.obsidian700,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickBtnText: {
+    color: colors.accent,
+    fontFamily: typography.sansSemiBold,
+    fontSize: 12,
+  },
   noMatches: {
     color: colors.alabaster400,
     fontFamily: typography.sans,
