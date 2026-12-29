@@ -12,6 +12,7 @@ import { consumeChatSSE } from "../../lib/llm/sse";
 import { InspectorSheet } from "../../components/InspectorSheet";
 import { ChatHeader } from "../../components/ChatHeader";
 import { TextPromptModal } from "../../components/TextPromptModal";
+import { confirmDeleteChat } from "../../components/chat/chatActions";
 import { CharacterDetailSheet } from "../../components/CharacterDetailSheet";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, Paths } from "expo-file-system";
@@ -313,27 +314,20 @@ export default function ChatScreen() {
     if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { dialogTitle: `Export ${chat.title}`, mimeType: format === "html" ? "text/html" : "text/plain" });
     else Alert.alert("Export ready", file.uri);
   }
-  function confirmDeleteChat() {
+  function confirmDeleteCurrentChat() {
     if (!chat || !a.user || busy) return;
-    Alert.alert(
-      "Delete chat?",
-      `This will permanently remove “${chat.title}” and all its messages.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            void a.deleteChats([chat.id]).then(() => { if (mountedRef.current) router.back(); }).catch((e) => { if (mountedRef.current) setError(String(e)); });
-          },
-        },
-      ],
-    );
+    const chatId = chat.id;
+    confirmDeleteChat({
+      title: chat.title,
+      onDelete: () => {
+        void a.deleteChats([chatId]).then(() => { if (mountedRef.current) router.back(); }).catch((e) => { if (mountedRef.current) setError(String(e)); });
+      },
+    });
   }
   if (!chat || !character) return <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, backgroundColor: colors.black }}><Text style={{ color: colors.alabaster200 }}>This chat is unavailable.</Text><Button title="Back to chats" onPress={() => router.back()} /></View>;
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: 8 }}>
-      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
+      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={100} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
       {!!stream && !streamTarget && <View style={styles.streamBubble}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&!streamTarget&&<View style={styles.pendingBubble}><ActivityIndicator size="small" color={colors.accent}/></View>}

@@ -30,6 +30,9 @@ export const colors = {
   accentBright: "#409CFF",
   accentTint: "#64B5FF",
   accentDeep: "#007AFF",
+  /** Web auth scene italic accent (#c8dcff) and active Discover pill (#F5F5F7). */
+  accentSoft: "#C8DCFF",
+  frost: "#F5F5F7",
 
   // semantic
   danger: "#FF453A",
