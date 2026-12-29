@@ -86,12 +86,13 @@ export function DiscoverScreen() {
     async (entry: DiscoverEntry): Promise<CharacterCard> => {
       const existing = findMatchingCard(a.characters, entry);
       if (existing) return existing;
-      await a.saveCharacter({ ...entry.card, isPublic: false });
+      const newId = await a.saveCharacter({ ...entry.card, isPublic: false });
       return (
-        findMatchingCard(a.characters, entry) ??
+        a.characters.find((c) => c.id === newId) ??
         ({
           ...entry.card,
-          id: entry.id,
+          id: newId,
+          isPublic: false,
           createdAt: 0,
           updatedAt: 0,
         } as CharacterCard)

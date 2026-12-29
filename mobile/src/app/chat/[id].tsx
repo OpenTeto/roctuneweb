@@ -4,7 +4,7 @@ import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { useApp } from "../../state/AppContext";
 import { Button, AppText, ErrorNotice, SkeletonRows } from "../../ui";
 import { colors, radii, typography } from "../../theme/tokens";
-import { fetchMessagePage, fetchMessagesUpToOrder, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage, deleteSingleMessage } from "../../lib/schema";
+import { fetchMessagePage, fetchMessagesUpToOrder, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage, deleteSingleMessage } from "../../lib/schema";
 import type { ChatMessage, ChatMemory } from "../../lib/schema";
 import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, type ContextBreakdown } from "../../lib/llm/config";
 import { fetchWithAppwriteAuth, fetchWithAppwriteAuthStream } from "../../lib/appwrite/client";
@@ -25,6 +25,7 @@ import { MessageRow } from "../../components/chat/MessageRow";
 import { ChatComposer } from "../../components/chat/ChatComposer";
 
 type OutgoingQueueItem = { chatId: string; text: string; clientMessageId: string };
+const KEEP_RECENT = 6;
 
 const styles = StyleSheet.create({
   emptyChat: { alignItems: "center", paddingVertical: 48, gap: 6, paddingHorizontal: 24 },
@@ -88,6 +89,9 @@ export default function ChatScreen() {
   const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "", orderIndex: m.orderIndex })), [rows]);
   const [autoMemory, setAutoMemory] = useState(true);
   const [autoSummary, setAutoSummary] = useState(true);
+  const [autoSummarizing, setAutoSummarizing] = useState(false);
+  const turnsSinceExtractRef = useRef(0);
+  const lastAutoSummaryCountRef = useRef(0);
   const contextBreakdown = useMemo<ContextBreakdown | null>(() => {
     if (!chat || !character) return null;
     const limits = a.tierSnapshot.limits;
@@ -111,6 +115,49 @@ export default function ChatScreen() {
     }).breakdown;
   }, [chat, character, a.tierSnapshot.limits, a.activePreset, a.settings?.writingStyle, a.settings?.customSystemPrompt, a.activePersona, memories, userMessages]);
   const messageKeyExtractor = useCallback((m: ChatMessage) => m.id, []);
+  useEffect(() => {
+    if (!autoSummary || autoSummarizing || !chat || !character || !a.user || !contextBreakdown) return;
+    const allowMemory = (a.tierSnapshot.limits as { allowMemory?: boolean }).allowMemory !== false;
+    if (!allowMemory) return;
+    const ratio = contextBreakdown.totalTokens / Math.max(1, contextBreakdown.contextLimit);
+    if (ratio < 0.9) return;
+    const uid = a.user.uid;
+    const chatIdNow = chat.id;
+    const existingSummary = chat.memorySummary;
+    const liveState = chat.liveState;
+    const characterName = character.name;
+    const userName = a.activePersona?.name || "User";
+    const pinned = memories.map((m) => m.text);
+    const cutoff = chat.summaryUpToOrder ?? -1;
+    const active = userMessages
+      .map((m, i) => ({ ...m, orderIndex: m.orderIndex ?? i }))
+      .filter((m) => m.orderIndex > cutoff && m.content.trim().length > 0);
+    if (active.length <= KEEP_RECENT) return;
+    if (lastAutoSummaryCountRef.current === active.length) return;
+    const older = active.slice(0, -KEEP_RECENT);
+    const lastOrder = older[older.length - 1].orderIndex;
+    if (lastOrder === undefined) return;
+    lastAutoSummaryCountRef.current = active.length;
+    setAutoSummarizing(true);
+    void (async () => {
+      try {
+        const res = await fetchWithAppwriteAuth("/api/llm/summarize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ existingSummary, characterName, userName, pinnedMemories: pinned, liveState, messages: older.map(({ role, content }) => ({ role, content })) }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        if (typeof data?.summary === "string" && data.summary.trim()) {
+          await updateChatMemory(uid, chatIdNow, { memorySummary: data.summary.trim(), summaryUpToOrder: lastOrder });
+        }
+      } catch {
+        lastAutoSummaryCountRef.current = 0;
+      } finally {
+        if (mountedRef.current) setAutoSummarizing(false);
+      }
+    })();
+  }, [autoSummary, autoSummarizing, chat, character, a.user, a.tierSnapshot.limits, a.activePersona, contextBreakdown, userMessages, memories]);
   const handleDraft = useCallback((value: string) => setDraft(value), []);
   // Same 140px pin threshold as web ChatView (`isNearBottomRef`): streaming
   // only auto-follows while the reader is pinned to the bottom.
@@ -132,12 +179,12 @@ export default function ChatScreen() {
     return () => sub.remove();
   }, []);
 
-  async function syncMemory() {
+  async function syncMemory(history?: Array<{ role: "USER" | "ASSISTANT"; content: string }>) {
     if (!a.user || !chat || !character) throw new Error("Chat is unavailable.");
     const persona = a.activePersona;
     const response = await fetchWithAppwriteAuth("/api/llm/sync-memory", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: userMessages.slice(-12), characterName: character.name, userName: persona?.name || "User", knownProfile: [character.personality, character.backstory, persona?.description].filter(Boolean).join("\n"), memorySummary: chat.memorySummary, existingMemories: memories, currentLiveState: chat.liveState, allowPinnedMutations: true }),
+      body: JSON.stringify({ messages: (history ?? userMessages).slice(-12), characterName: character.name, userName: persona?.name || "User", knownProfile: [character.personality, character.backstory, persona?.description].filter(Boolean).join("\n"), memorySummary: chat.memorySummary, existingMemories: memories, currentLiveState: chat.liveState, allowPinnedMutations: true }),
     });
     if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body?.error || `Memory sync failed (${response.status})`); }
     const data = await response.json();
@@ -179,6 +226,13 @@ export default function ChatScreen() {
         else { const existing = swipes[active] || ""; swipes[active] = `${existing}${existing.endsWith(" ") || existing.endsWith("\n") ? "" : " "}${generated}`; }
         setRows((prev) => prev.map((m) => m.id === target.id ? { ...m, swipes, activeSwipeIndex: active, updatedAt: now } : m));
         await updateMessageSwipes(a.user.uid, chat.id, target.id, swipes, active, rows.at(-1)?.id === target.id ? swipes[active] : undefined, now);
+      }
+      turnsSinceExtractRef.current += 1;
+      const allowMemory = (a.tierSnapshot.limits as { allowMemory?: boolean }).allowMemory !== false;
+      if (autoMemory && allowMemory && turnsSinceExtractRef.current >= 4) {
+        turnsSinceExtractRef.current = 0;
+        const fullHistory = mode === "new" ? [...history, { role: "ASSISTANT" as const, content: generated }] : [...history.slice(0, -1), { role: "ASSISTANT" as const, content: generated }];
+        void syncMemory(fullHistory).catch(() => {});
       }
     } catch (e) { if (mountedRef.current && !controller.signal.aborted) { if (target) setFailedTarget(target); else if (opts?.history) setFailedSend({ history: opts.history, nextOrderIndex: opts.nextOrderIndex ?? (rows.at(-1)?.orderIndex ?? -1) + 1 }); setError(e instanceof Error && e.message ? e.message : "Yanıt alınamadı. Yeniden deneyebilirsin."); } }
     finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) { setStream(""); setStreamTarget(null); setBusy(false); } }
