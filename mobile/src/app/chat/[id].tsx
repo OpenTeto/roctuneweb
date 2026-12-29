@@ -4,7 +4,7 @@ import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { useApp } from "../../state/AppContext";
 import { Button, AppText, ErrorNotice, SkeletonRows } from "../../ui";
 import { colors, radii, typography } from "../../theme/tokens";
-import { fetchMessagePage, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage, deleteSingleMessage } from "../../lib/schema";
+import { fetchMessagePage, fetchMessagesUpToOrder, subscribeMessages, appendMessage, applyMemorySyncBatch, subscribeChatMemories, addChatMemory, deleteChatMemory, updateMessageActiveSwipe, updateMessageSwipes, forkChatFromMessage, deleteSingleMessage } from "../../lib/schema";
 import type { ChatMessage, ChatMemory } from "../../lib/schema";
 import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, type ContextBreakdown } from "../../lib/llm/config";
 import { fetchWithAppwriteAuth, fetchWithAppwriteAuthStream } from "../../lib/appwrite/client";
@@ -342,12 +342,18 @@ export default function ChatScreen() {
     return () => { cancelled = true; };
   }, [a.online, userUid, chatId, busy]);
   async function exportChat(format: ChatExportFormat) {
-    if (!chat || !character) return;
+    if (!chat || !character || !a.user) return;
+    // Web resolves the whole history before export; mirror that instead of
+    // exporting only the loaded window.
+    const lastOrder = rows.length > 0 ? Math.max(...rows.map((m) => m.orderIndex)) : 0;
+    const allRows = rows.length > 0
+      ? await fetchMessagesUpToOrder(a.user.uid, chat.id, lastOrder).catch(() => rows)
+      : rows;
     const result = buildChatExport(format, {
       chatTitle: chat.title,
       characterName: character.name,
       userName: a.activePersona?.name || "User",
-      messages: rows,
+      messages: allRows,
     });
     if (result.messageCount === 0) { Alert.alert("Export chat", "No messages to export."); return; }
     try {
@@ -375,7 +381,7 @@ export default function ChatScreen() {
   // undefined there to avoid double padding.
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: insets.top + 4 }}>
-      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", `${rows.length} ${rows.length === 1 ? "message" : "messages"}`, [{ text: "Web Transcript (.html)", onPress: () => void exportChat("html") }, { text: "Markdown (.md)", onPress: () => void exportChat("md") }, { text: "Plain Text (.txt)", onPress: () => void exportChat("txt") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
+      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", `${rows.length}${rows.length >= 100 ? "+" : ""} ${rows.length === 1 ? "message" : "messages"}`, [{ text: "Web Transcript (.html)", onPress: () => void exportChat("html") }, { text: "Markdown (.md)", onPress: () => void exportChat("md") }, { text: "Plain Text (.txt)", onPress: () => void exportChat("txt") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       <View style={styles.listWrap}>
         {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={16} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatestRef.current) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
