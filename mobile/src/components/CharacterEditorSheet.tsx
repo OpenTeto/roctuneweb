@@ -182,6 +182,14 @@ function CharacterEditorForm({
 
   const typedUrl = avatarUrl.trim();
   const avatarValue = typedUrl || savedImage;
+  /** Keep a legacy DRAWABLE avatar as-is; a freshly typed URL is a BASE64 image. */
+  const avatarType = !avatarValue
+    ? "INITIALS"
+    : typedUrl
+      ? "BASE64"
+      : initialCard?.avatarType === "DRAWABLE"
+        ? "DRAWABLE"
+        : "BASE64";
   const sideCharacterAvatars =
     initialCard?.sideCharacterAvatars ?? initialDraft?.sideCharacterAvatars ?? {};
 
@@ -253,7 +261,7 @@ function CharacterEditorForm({
           customRules: customRules.trim(),
           sideCharacters,
           sideCharacterAvatars,
-          avatarType: avatarValue ? "BASE64" : "INITIALS",
+          avatarType,
           avatarValue,
           avatarColorHex: resolveAvatarColorHex(colorHex, trimmedName),
           ...(initialCard ? {} : { isPublic: false }),
@@ -349,7 +357,7 @@ function CharacterEditorForm({
               <Avatar
                 character={{
                   name: name.trim() || "New",
-                  avatarType: avatarValue ? "BASE64" : "INITIALS",
+                  avatarType,
                   avatarValue,
                   avatarColorHex: colorHex,
                 }}
