@@ -417,6 +417,7 @@ function CharacterEditorForm({
             <View style={st.typeSection}>
               <Text style={st.typeLabel}>Card type</Text>
               <SegmentedControl<CardType>
+                accent
                 value={cardType}
                 options={[
                   { value: "CHARACTER", label: "Character" },
@@ -432,15 +433,17 @@ function CharacterEditorForm({
             </View>
 
             <View style={st.avatarSection}>
-              <Avatar
-                character={{
-                  name: name.trim() || "New",
-                  avatarType,
-                  avatarValue,
-                  avatarColorHex: colorHex,
-                }}
-                size="lg"
-              />
+              <View style={st.avatarRing}>
+                <Avatar
+                  character={{
+                    name: name.trim() || "New",
+                    avatarType,
+                    avatarValue,
+                    avatarColorHex: colorHex,
+                  }}
+                  size="xl"
+                />
+              </View>
               <View style={st.swatchGrid}>
                 {APPLE_AVATAR_SWATCHES.map((swatch) => {
                   const selected = swatch.hex === colorHex;
@@ -463,39 +466,44 @@ function CharacterEditorForm({
               </View>
             </View>
 
-            <Input
-              label="Avatar image URL (optional)"
-              value={avatarUrl}
-              onChangeText={setAvatarUrl}
-              placeholder="https://… — leave empty to use initials"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              maxLength={2048}
-              testID="character-editor-avatar-url"
-            />
-            <View style={st.avatarActions}>
-              <Button
-                title={pickingAvatar ? "Choosing…" : "Choose photo"}
-                kind="secondary"
-                busy={pickingAvatar}
-                onPress={() => void handlePickCardAvatar()}
-                testID="character-editor-avatar-pick"
+            <View style={st.avatarGroup}>
+              <Input
+                label="Avatar image URL (optional)"
+                value={avatarUrl}
+                onChangeText={setAvatarUrl}
+                placeholder="https://… — leave empty to use initials"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                maxLength={2048}
+                testID="character-editor-avatar-url"
               />
-              {savedImage && avatarUrl.trim() !== savedImage ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove avatar image"
-                  hitSlop={8}
-                  onPress={() => {
-                    setAvatarUrl("");
-                    setSavedImage("");
-                    setPickedBase64(false);
-                  }}
-                >
-                  <Text style={st.removeImage}>Remove image</Text>
-                </Pressable>
-              ) : null}
+              <View style={st.avatarActions}>
+                <Button
+                  title={pickingAvatar ? "Choosing…" : "Choose photo"}
+                  kind="secondary"
+                  busy={pickingAvatar}
+                  onPress={() => void handlePickCardAvatar()}
+                  testID="character-editor-avatar-pick"
+                />
+                {savedImage && avatarUrl.trim() !== savedImage ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove avatar image"
+                    hitSlop={8}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setAvatarUrl("");
+                      setSavedImage("");
+                      setPickedBase64(false);
+                    }}
+                    style={st.removeBtn}
+                  >
+                    <Ionicons name="trash-outline" size={14} color={colors.danger} />
+                    <Text style={st.removeImage}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
             <Input
@@ -950,6 +958,34 @@ const st = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.xs,
   },
+  avatarRing: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.obsidian850,
+    borderWidth: 2,
+    borderColor: colors.hairlineStrong,
+  },
+  avatarGroup: {
+    gap: spacing.md,
+    backgroundColor: colors.obsidian850,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    padding: spacing.md,
+  },
+  removeBtn: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
+  },
   swatchGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -972,13 +1008,12 @@ const st = StyleSheet.create({
   },
   removeImage: {
     color: colors.danger,
-    fontFamily: typography.sansMedium,
+    fontFamily: typography.sansSemiBold,
     fontSize: 13,
   },
   avatarActions: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: spacing.md,
   },
   npcAvatar: {
