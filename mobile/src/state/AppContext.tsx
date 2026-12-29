@@ -130,7 +130,7 @@ export interface AppContextValue {
   saveCharacter: (
     input: CharacterCardInput,
     existingId?: string
-  ) => Promise<void>;
+  ) => Promise<string>;
 }
 
 // ---------------------------------------------------------------------------
@@ -565,10 +565,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const saveCharacter = useCallback(
-    async (input: CharacterCardInput, existingId?: string) => {
+    async (input: CharacterCardInput, existingId?: string): Promise<string> => {
       if (!user) throw new Error("Not signed in.");
-      await saveCharacterCard(input, existingId, user.uid);
+      const id = await saveCharacterCard(input, existingId, user.uid);
       notifyTable(APPWRITE_TABLES.characters);
+      return id;
     },
     [user]
   );
