@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useApp } from "../state/AppContext";
 import { AppText, Button, Card, Input, SegmentedControl, Sheet, EmptyState } from "../ui";
@@ -24,6 +25,8 @@ import {
   type WritingStyle,
 } from "../lib/llm/config";
 import { fetchWithAppwriteAuth } from "../lib/appwrite/client";
+import { pickNpcAvatar, sideCharacterAvatarKey } from "../lib/avatarImage";
+import { getSideCharacterAvatar } from "../lib/chat/npcAvatars";
 import { NORYS_API_BASE } from "../config";
 import { ContextTokenMeter } from "./ContextTokenMeter";
 
@@ -91,6 +94,7 @@ export function InspectorSheet({
     unknown: string;
     pinned: string;
   }>({ knows: "", unknown: "", pinned: "" });
+  const [pickingNpcKey, setPickingNpcKey] = useState<string | null>(null);
   const userUid = app.user?.uid;
 
   const limits = app.tierSnapshot.limits;
@@ -263,6 +267,31 @@ export function InspectorSheet({
   };
 
   /** Web InspectorPanel `updateSingleNpc`. */
+  /** Web InspectorPanel NPC avatar input: pick → 128px JPEG → chat.sideCharacterAvatars. */
+  const handlePickNpcAvatar = async (npcName: string) => {
+    if (!app.user || pickingNpcKey) return;
+    const key = sideCharacterAvatarKey(npcName);
+    if (!key) return;
+    setPickingNpcKey(key);
+    try {
+      const res = await pickNpcAvatar();
+      if (res.status === "ok") {
+        await updateChatMemory(app.user.uid, chat.id, {
+          sideCharacterAvatars: {
+            ...(chat.sideCharacterAvatars ?? {}),
+            [key]: res.dataUrl,
+          },
+        });
+      } else if (res.status !== "cancelled") {
+        Alert.alert("Avatar", res.message);
+      }
+    } catch (e) {
+      Alert.alert("Could not save", String(e));
+    } finally {
+      setPickingNpcKey(null);
+    }
+  };
+
   const updateSingleNpc = async (targetName: string, updater: (npc: NpcProfile) => NpcProfile) => {
     const targetKey = targetName.toLowerCase();
     await updateLiveState({
@@ -827,6 +856,39 @@ export function InspectorSheet({
                     return (
                       <Card key={npc.name} style={{ gap: 6, padding: 0 }}>
                         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14 }}>
+                          <Pressable
+                            testID={`inspector-npc-avatar-${npc.name}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Upload avatar for ${npc.name}`}
+                            accessibilityState={{ busy: pickingNpcKey === npcKey }}
+                            hitSlop={6}
+                            onPress={() => void handlePickNpcAvatar(npc.name)}
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              overflow: "hidden",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: colors.obsidian600,
+                            }}
+                          >
+                            {(() => {
+                              const img = getSideCharacterAvatar(chat.sideCharacterAvatars, npc.name);
+                              return img ? (
+                                <Image
+                                  source={{ uri: img }}
+                                  alt={npc.name}
+                                  accessibilityLabel={npc.name}
+                                  style={{ width: 32, height: 32 }}
+                                />
+                              ) : (
+                                <Text style={{ color: colors.alabaster200, fontSize: 11, fontFamily: typography.sansSemiBold }}>
+                                  {npc.name.trim().slice(0, 2).toUpperCase()}
+                                </Text>
+                              );
+                            })()}
+                          </Pressable>
                           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                             <Text style={{ color: colors.white, fontSize: 14, fontFamily: typography.sansSemiBold }} numberOfLines={1}>
                               {npc.name}
