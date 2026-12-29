@@ -84,7 +84,9 @@ export default function ChatScreen() {
     const unsubMem = subscribeChatMemories(userUid, id, setMemories, (e) => setError(e.message));
     return () => { live = false; unsub(); unsubMem(); };
   }, [id, userUid]);
-  const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "" })), [rows]);
+  const userMessages = useMemo(() => rows.map((m) => ({ role: m.role, content: m.swipes[m.activeSwipeIndex] || m.swipes[0] || "", orderIndex: m.orderIndex })), [rows]);
+  const [autoMemory, setAutoMemory] = useState(true);
+  const [autoSummary, setAutoSummary] = useState(true);
   const contextBreakdown = useMemo<ContextBreakdown | null>(() => {
     if (!chat || !character) return null;
     const limits = a.tierSnapshot.limits;
@@ -377,7 +379,7 @@ export default function ChatScreen() {
       </View>
     </View>
     <CharacterDetailSheet visible={characterDetail} character={character ?? null} onClose={() => setCharacterDetail(false)} />
-    <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} breakdown={contextBreakdown} />
+    <InspectorSheet visible={inspector} onClose={() => setInspector(false)} chat={chat} character={character} messages={userMessages} onSync={syncMemory} breakdown={contextBreakdown} autoMemory={autoMemory} autoSummary={autoSummary} onToggleAutoMemory={setAutoMemory} onToggleAutoSummary={setAutoSummary} />
     <TextPromptModal visible={renaming} title="Rename chat" placeholder="Conversation title" initialValue={chat.title} confirmLabel="Rename" onCancel={() => setRenaming(false)} onConfirm={async (next) => { const clean = next.trim(); setRenaming(false); if (!clean || clean === chat.title) return; try { await a.renameChat(chat.id, clean); } catch (e) { if (mountedRef.current) setError(String(e)); } }} />
   </KeyboardAvoidingView>;
 }
