@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -129,7 +129,8 @@ export function CharactersScreen() {
 
       {/* Quick generate strip — web StudioView header form */}
       <View style={st.quickWrap}>
-        <Ionicons name="pencil-outline" size={15} color={colors.accent} style={st.quickIcon} />
+        <View style={st.quickField}>
+        <Ionicons name="sparkles-outline" size={15} color={colors.accent} style={st.quickIcon} />
         <TextInput
           testID="characters-quick-idea"
           accessibilityLabel="Generate character and story from prompt"
@@ -150,13 +151,16 @@ export function CharactersScreen() {
           onPress={() => void handleQuickGenerate()}
           style={[
             st.quickBtn,
-            (generating || !quickIdea.trim()) && { opacity: 0.5 },
+            (generating || !quickIdea.trim()) && st.quickBtnDisabled,
           ]}
         >
-          <Text style={st.quickBtnText}>
-            {generating ? "Generating…" : "Generate & review"}
-          </Text>
+          {generating ? (
+            <ActivityIndicator size="small" color={colors.alabaster300} />
+          ) : (
+            <Ionicons name="arrow-up" size={17} color={colors.white} />
+          )}
         </Pressable>
+        </View>
       </View>
       {genError ? <ErrorNotice message={genError} /> : null}
 
@@ -288,40 +292,41 @@ export function CharactersScreen() {
 
 const st = StyleSheet.create({
   quickWrap: {
-    minHeight: 46,
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.obsidian850,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    padding: 5,
+  },
+  quickField: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    backgroundColor: colors.obsidian800,
-    borderRadius: radii.input,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    paddingLeft: spacing.md,
-    paddingRight: 6,
-    paddingVertical: 6,
+    paddingLeft: spacing.sm,
   },
-  quickIcon: { marginRight: 2 },
+  quickIcon: { marginRight: 0 },
   quickInput: {
     flex: 1,
     minWidth: 0,
     color: colors.white,
     fontFamily: typography.sans,
     fontSize: 14,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   quickBtn: {
-    minHeight: 34,
-    paddingHorizontal: 12,
+    width: 36,
+    height: 36,
     borderRadius: radii.pill,
-    backgroundColor: colors.obsidian700,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
-  quickBtnText: {
-    color: colors.accent,
-    fontFamily: typography.sansSemiBold,
-    fontSize: 12,
-  },
+  quickBtnDisabled: { backgroundColor: colors.obsidian700 },
   noMatches: {
     color: colors.alabaster400,
     fontFamily: typography.sans,

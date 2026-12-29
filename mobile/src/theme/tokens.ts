@@ -138,6 +138,7 @@ export const layout = {
   avatarSm: 32,
   avatarMd: 40,
   avatarLg: 56,
+  avatarXl: 64,
   composeMaxHeight: 140,
 } as const;
 

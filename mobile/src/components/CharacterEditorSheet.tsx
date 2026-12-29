@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Image } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useApp } from "../state/AppContext";
 import { Avatar, Button, ErrorNotice, Input, SegmentedControl } from "../ui";
 import { APPLE_AVATAR_SWATCHES, resolveAvatarColorHex } from "../lib/avatar";
@@ -21,9 +23,10 @@ import { normalizeNpcProfiles, type NpcProfile } from "../lib/llm/config";
 import { pickCardAvatar, pickNpcAvatar, sideCharacterAvatarKey } from "../lib/avatarImage";
 import { getSideCharacterAvatar, type SideCharacterAvatarMap } from "../lib/chat/npcAvatars";
 import type { CardType, CharacterCard, CharacterCardInput } from "../lib/schema";
-import { colors, radii, spacing, typography } from "../theme/tokens";
+import { colors, motion, radii, spacing, typography } from "../theme/tokens";
 
 const MAX_SIDE_CHARACTERS = 6;
+type EditorSectionKey = "core" | "roleplay" | "advanced";
 const EMPTY_NPC_DRAFT: NpcProfile = {
   name: "",
   role: "",
@@ -145,6 +148,15 @@ function CharacterEditorForm({
   const [pickingNpcKey, setPickingNpcKey] = useState<string | null>(null);
   const [aiIdea, setAiIdea] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [openSections, setOpenSections] = useState<Record<EditorSectionKey, boolean>>({
+    core: true,
+    roleplay: true,
+    advanced: false,
+  });
+  const toggleSection = (key: EditorSectionKey) => {
+    void Haptics.selectionAsync();
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   /** Web CardEditorModal "Draft fields from a short prompt" helper. */
   const handleAiDraft = async () => {
@@ -362,6 +374,7 @@ function CharacterEditorForm({
           </View>
 
           <ScrollView
+            style={st.scroll}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={st.form}
             showsVerticalScrollIndicator={false}
@@ -404,6 +417,7 @@ function CharacterEditorForm({
             <View style={st.typeSection}>
               <Text style={st.typeLabel}>Card type</Text>
               <SegmentedControl<CardType>
+                accent
                 value={cardType}
                 options={[
                   { value: "CHARACTER", label: "Character" },
@@ -419,15 +433,17 @@ function CharacterEditorForm({
             </View>
 
             <View style={st.avatarSection}>
-              <Avatar
-                character={{
-                  name: name.trim() || "New",
-                  avatarType,
-                  avatarValue,
-                  avatarColorHex: colorHex,
-                }}
-                size="lg"
-              />
+              <View style={st.avatarRing}>
+                <Avatar
+                  character={{
+                    name: name.trim() || "New",
+                    avatarType,
+                    avatarValue,
+                    avatarColorHex: colorHex,
+                  }}
+                  size="xl"
+                />
+              </View>
               <View style={st.swatchGrid}>
                 {APPLE_AVATAR_SWATCHES.map((swatch) => {
                   const selected = swatch.hex === colorHex;
@@ -450,39 +466,44 @@ function CharacterEditorForm({
               </View>
             </View>
 
-            <Input
-              label="Avatar image URL (optional)"
-              value={avatarUrl}
-              onChangeText={setAvatarUrl}
-              placeholder="https://… — leave empty to use initials"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              maxLength={2048}
-              testID="character-editor-avatar-url"
-            />
-            <View style={st.avatarActions}>
-              <Button
-                title={pickingAvatar ? "Choosing…" : "Choose photo"}
-                kind="secondary"
-                busy={pickingAvatar}
-                onPress={() => void handlePickCardAvatar()}
-                testID="character-editor-avatar-pick"
+            <View style={st.avatarGroup}>
+              <Input
+                label="Avatar image URL (optional)"
+                value={avatarUrl}
+                onChangeText={setAvatarUrl}
+                placeholder="https://… — leave empty to use initials"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                maxLength={2048}
+                testID="character-editor-avatar-url"
               />
-              {savedImage && avatarUrl.trim() !== savedImage ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove avatar image"
-                  hitSlop={8}
-                  onPress={() => {
-                    setAvatarUrl("");
-                    setSavedImage("");
-                    setPickedBase64(false);
-                  }}
-                >
-                  <Text style={st.removeImage}>Remove image</Text>
-                </Pressable>
-              ) : null}
+              <View style={st.avatarActions}>
+                <Button
+                  title={pickingAvatar ? "Choosing…" : "Choose photo"}
+                  kind="secondary"
+                  busy={pickingAvatar}
+                  onPress={() => void handlePickCardAvatar()}
+                  testID="character-editor-avatar-pick"
+                />
+                {savedImage && avatarUrl.trim() !== savedImage ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove avatar image"
+                    hitSlop={8}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setAvatarUrl("");
+                      setSavedImage("");
+                      setPickedBase64(false);
+                    }}
+                    style={st.removeBtn}
+                  >
+                    <Ionicons name="trash-outline" size={14} color={colors.danger} />
+                    <Text style={st.removeImage}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
             <Input
@@ -494,6 +515,11 @@ function CharacterEditorForm({
               testID="character-editor-name"
             />
 
+            <EditorSection
+              title="Core"
+              open={openSections.core}
+              onToggle={() => toggleSection("core")}
+            >
             <Input
               label="Tagline"
               value={tagline}
@@ -521,6 +547,13 @@ function CharacterEditorForm({
               style={st.multiline}
             />
 
+            </EditorSection>
+
+            <EditorSection
+              title="Roleplay"
+              open={openSections.roleplay}
+              onToggle={() => toggleSection("roleplay")}
+            >
             <Input
               label="Appearance"
               value={appearance}
@@ -571,16 +604,6 @@ function CharacterEditorForm({
               style={[st.multiline, st.mono]}
             />
 
-            <Input
-              label="System prompt / custom card rules"
-              value={customRules}
-              onChangeText={setCustomRules}
-              placeholder="Optional formatting or lore constraints…"
-              multiline
-              maxLength={6000}
-              style={st.multiline}
-            />
-
             {/* Optional side characters — web CardEditorModal NPC section */}
             <View style={st.npcCard}>
               <View style={st.npcHeader}>
@@ -592,29 +615,6 @@ function CharacterEditorForm({
                     Optional · auto-loaded into every new chat with distinct voices
                   </Text>
                 </View>
-                {sideCharacters.length < MAX_SIDE_CHARACTERS ? (
-                  <Pressable
-                    testID="character-editor-npc-add"
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      showNpcForm && !editingNpcName ? "Cancel" : "Add side character"
-                    }
-                    hitSlop={8}
-                    onPress={() => {
-                      if (showNpcForm && !editingNpcName) {
-                        setShowNpcForm(false);
-                      } else {
-                        setEditingNpcName(null);
-                        setNpcDraft(EMPTY_NPC_DRAFT);
-                        setShowNpcForm(true);
-                      }
-                    }}
-                  >
-                    <Text style={st.npcAddText}>
-                      {showNpcForm && !editingNpcName ? "Cancel" : "Add"}
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
 
               {sideCharacters.length === 0 && !showNpcForm ? (
@@ -653,10 +653,12 @@ function CharacterEditorForm({
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={st.npcName} numberOfLines={1}>
                         {npc.name}
-                        {npc.role ? (
-                          <Text style={st.npcRole}>{`  ${npc.role}`}</Text>
-                        ) : null}
                       </Text>
+                      {npc.role ? (
+                        <Text style={st.npcRole} numberOfLines={1}>
+                          {npc.role}
+                        </Text>
+                      ) : null}
                       {npc.personality ? (
                         <Text style={st.npcPersonality}>{npc.personality}</Text>
                       ) : null}
@@ -677,17 +679,20 @@ function CharacterEditorForm({
                         }}
                         style={st.npcIconBtn}
                       >
-                        <Text style={st.npcIconText}>Edit</Text>
+                        <Ionicons name="pencil-outline" size={17} color={colors.alabaster200} />
                       </Pressable>
                       <Pressable
                         testID={`character-editor-npc-remove-${npc.name}`}
                         accessibilityRole="button"
                         accessibilityLabel={`Remove ${npc.name}`}
                         hitSlop={6}
-                        onPress={() => removeNpc(npc.name)}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          removeNpc(npc.name);
+                        }}
                         style={st.npcIconBtn}
                       >
-                        <Text style={[st.npcIconText, { color: colors.danger }]}>Remove</Text>
+                        <Ionicons name="trash-outline" size={17} color={colors.danger} />
                       </Pressable>
                     </View>
                   </View>
@@ -758,8 +763,44 @@ function CharacterEditorForm({
                   </View>
                 </View>
               ) : null}
-            </View>
 
+              {sideCharacters.length < MAX_SIDE_CHARACTERS && !showNpcForm ? (
+                <Pressable
+                  testID="character-editor-npc-add"
+                  accessibilityRole="button"
+                  accessibilityLabel="Add side character"
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setEditingNpcName(null);
+                    setNpcDraft(EMPTY_NPC_DRAFT);
+                    setShowNpcForm(true);
+                  }}
+                  style={st.npcAddRow}
+                >
+                  <Ionicons name="add" size={16} color={colors.alabaster300} />
+                  <Text style={st.npcAddRowText}>Add character</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            </EditorSection>
+
+            <EditorSection
+              title="Advanced"
+              open={openSections.advanced}
+              onToggle={() => toggleSection("advanced")}
+            >
+              <Input
+                label="System prompt / custom card rules"
+                value={customRules}
+                onChangeText={setCustomRules}
+                placeholder="Optional formatting or lore constraints…"
+                multiline
+                maxLength={6000}
+                style={st.multiline}
+              />
+            </EditorSection>
+          </ScrollView>
+          <View style={st.footer}>
             <Button
               title={busy ? "Saving…" : initialCard ? "Save changes" : "Save card"}
               kind="primary"
@@ -768,14 +809,97 @@ function CharacterEditorForm({
               testID="character-editor-save"
               onPress={() => void handleSave()}
             />
-          </ScrollView>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+function SectionChevron({ open }: { open: boolean }) {
+  const rotation = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    rotation.value = withTiming(open ? 1 : 0, {
+      duration: motion.timingFast,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [open, rotation]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value * 180}deg` }],
+  }));
+  return (
+    <Animated.View style={style}>
+      <Ionicons name="chevron-down" size={16} color={colors.alabaster400} />
+    </Animated.View>
+  );
+}
+
+/** Collapsible group; children stay mounted (hidden via layout) so inputs keep focus state. */
+function EditorSection({
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={st.section}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title} section`}
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={st.sectionHead}
+      >
+        <Text style={[st.sectionTitle, open && st.sectionTitleOpen]}>{title}</Text>
+        <SectionChevron open={open} />
+      </Pressable>
+      <View style={[st.sectionBody, !open && { display: "none" }]}>{children}</View>
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
+  scroll: { flexShrink: 1 },
+  footer: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+    backgroundColor: colors.obsidian800,
+  },
+  section: {
+    backgroundColor: colors.obsidian850,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    overflow: "hidden",
+  },
+  sectionHead: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  sectionTitle: {
+    color: colors.alabaster400,
+    fontFamily: typography.sansMedium,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  sectionTitleOpen: { color: colors.accentTint },
+  sectionBody: {
+    gap: spacing.lg,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    paddingTop: 2,
+  },
   scrim: {
     flex: 1,
     justifyContent: "flex-end",
@@ -834,6 +958,34 @@ const st = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.xs,
   },
+  avatarRing: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.obsidian850,
+    borderWidth: 2,
+    borderColor: colors.hairlineStrong,
+  },
+  avatarGroup: {
+    gap: spacing.md,
+    backgroundColor: colors.obsidian850,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    padding: spacing.md,
+  },
+  removeBtn: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairlineStrong,
+  },
   swatchGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -856,32 +1008,48 @@ const st = StyleSheet.create({
   },
   removeImage: {
     color: colors.danger,
-    fontFamily: typography.sansMedium,
+    fontFamily: typography.sansSemiBold,
     fontSize: 13,
   },
   avatarActions: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: spacing.md,
   },
   npcAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     backgroundColor: colors.obsidian600,
   },
   npcAvatarImg: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
   },
   npcAvatarText: {
     color: colors.alabaster200,
     fontFamily: typography.sansSemiBold,
-    fontSize: 11,
+    fontSize: 13,
+  },
+  npcAddRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.obsidian500,
+    marginTop: 4,
+  },
+  npcAddRowText: {
+    color: colors.alabaster300,
+    fontFamily: typography.sansMedium,
+    fontSize: 13,
   },
   aiBox: {
     gap: spacing.sm,
@@ -955,13 +1123,8 @@ const st = StyleSheet.create({
   },
   npcTitle: {
     color: colors.white,
-    fontFamily: typography.sansMedium,
-    fontSize: 13.5,
-  },
-  npcAddText: {
-    color: colors.accent,
     fontFamily: typography.sansSemiBold,
-    fontSize: 13,
+    fontSize: 13.5,
   },
   npcEmpty: {
     fontStyle: "italic",
@@ -969,8 +1132,8 @@ const st = StyleSheet.create({
   },
   npcRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
+    alignItems: "center",
+    gap: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairline,
     paddingTop: spacing.sm,
@@ -992,13 +1155,11 @@ const st = StyleSheet.create({
     lineHeight: 17,
   },
   npcIconBtn: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  npcIconText: {
-    color: colors.alabaster400,
-    fontFamily: typography.sansMedium,
-    fontSize: 12,
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.full,
   },
   npcForm: {
     borderTopWidth: StyleSheet.hairlineWidth,
