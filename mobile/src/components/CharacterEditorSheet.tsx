@@ -12,12 +12,12 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useApp } from "../state/AppContext";
-import { Avatar, Button, ErrorNotice, Input } from "../ui";
+import { Avatar, Button, ErrorNotice, Input, SegmentedControl } from "../ui";
 import { APPLE_AVATAR_SWATCHES, resolveAvatarColorHex } from "../lib/avatar";
 import { reportClientError } from "../lib/errors";
 import { fetchWithAppwriteAuth } from "../lib/appwrite/client";
 import { normalizeNpcProfiles, type NpcProfile } from "../lib/llm/config";
-import type { CharacterCard, CharacterCardInput } from "../lib/schema";
+import type { CardType, CharacterCard, CharacterCardInput } from "../lib/schema";
 import { colors, radii, spacing, typography } from "../theme/tokens";
 
 const MAX_SIDE_CHARACTERS = 6;
@@ -74,6 +74,9 @@ function CharacterEditorForm({
   onSaved?: (id: string) => void;
 }) {
   const { saveCharacter } = useApp();
+  const [cardType, setCardType] = useState<CardType>(
+    initialCard?.cardType ?? initialDraft?.cardType ?? "CHARACTER"
+  );
   const [name, setName] = useState(initialCard?.name ?? initialDraft?.name ?? "");
   const [tagline, setTagline] = useState(
     initialCard?.tagline ?? initialDraft?.tagline ?? ""
@@ -144,7 +147,7 @@ function CharacterEditorForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cardType: initialCard?.cardType ?? "CHARACTER",
+          cardType,
           idea,
         }),
       });
@@ -244,7 +247,7 @@ function CharacterEditorForm({
     try {
       const id = await saveCharacter(
         {
-          cardType: initialCard?.cardType ?? initialDraft?.cardType ?? "CHARACTER",
+          cardType,
           name: trimmedName,
           tagline: tagline.trim(),
           personality: personality.trim(),
@@ -351,6 +354,24 @@ function CharacterEditorForm({
                   </Text>
                 </Pressable>
               </View>
+            </View>
+
+            {/* Card type — same two web cardType values; web's editor has no control for this. */}
+            <View style={st.typeSection}>
+              <Text style={st.typeLabel}>Card type</Text>
+              <SegmentedControl<CardType>
+                value={cardType}
+                options={[
+                  { value: "CHARACTER", label: "Character" },
+                  { value: "SCENARIO", label: "Scenario" },
+                ]}
+                onChange={setCardType}
+              />
+              <Text style={st.hint}>
+                {cardType === "SCENARIO"
+                  ? "Scenario cards title the prompt \"Scenario\"; the same fields are used."
+                  : "Character cards title the prompt \"Character\"; the same fields are used."}
+              </Text>
             </View>
 
             <View style={st.avatarSection}>
@@ -715,6 +736,14 @@ const st = StyleSheet.create({
     color: colors.accent,
     fontFamily: typography.sans,
     fontSize: 15,
+  },
+  typeSection: {
+    gap: spacing.sm,
+  },
+  typeLabel: {
+    color: colors.alabaster300,
+    fontFamily: typography.sansMedium,
+    fontSize: 12,
   },
   form: {
     gap: spacing.lg,
