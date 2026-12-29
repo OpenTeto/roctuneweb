@@ -12,16 +12,16 @@ import { ChatMessageSegments } from "../ChatMessageSegments";
  * swipe between responses, inline edit form and the streaming/regenerate
  * placeholder for the row currently being generated.
  */
-export const MessageRow = memo(function MessageRow({ item, text, mainName, sideAvatars, editing, editText, busyEdit, streamState, streamText, isGrouped, onEditText, onSaveEdit, onCancelEdit, onLongPress, onSwipe }: { item: ChatMessage; text: string; mainName: string; sideAvatars?: Record<string, string>; editing: boolean; editText: string; busyEdit: boolean; streamState?: "regenerate" | "continue"; streamText: string; isGrouped: boolean; onEditText: (value: string) => void; onSaveEdit: (regenerate: boolean) => void; onCancelEdit: () => void; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
+export const MessageRow = memo(function MessageRow({ item, text, mainName, sideAvatars, editing, editText, busyEdit, streamState, streamText, isGrouped, onEditText, onSaveEdit, onCancelEdit, onLongPress, onSwipe }: { item: ChatMessage; text: string; mainName: string; sideAvatars?: Record<string, string>; editing: boolean; editText: string; busyEdit: boolean; streamState?: "regenerate" | "continue"; streamText: string; isGrouped: boolean; onEditText: (value: string) => void; onSaveEdit: (item: ChatMessage, regenerate: boolean) => void; onCancelEdit: () => void; onLongPress: (item: ChatMessage) => void; onSwipe: (item: ChatMessage, dx: number) => void }) {
   const swipePan = PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_e, g) => !editing && item.role === "ASSISTANT" && item.swipes.length > 1 && Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2, onPanResponderRelease: (_e, g) => onSwipe(item, g.dx) });
   const isUser = item.role === "USER";
   const segments = splitIntoChatSegments(text, isUser, { mainCharacterName: mainName });
   const editControls = <View style={styles.editActions}>
     <Pressable accessibilityRole="button" accessibilityLabel="Cancel edit" onPress={onCancelEdit} style={styles.editBtn}><Text style={styles.editBtnText}>Cancel</Text></Pressable>
     {isUser ? <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Save only" onPress={() => onSaveEdit(false)} style={styles.editBtn}><Text style={styles.editBtnText}>Save only</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Save and regenerate" disabled={busyEdit} onPress={() => onSaveEdit(true)} style={[styles.editBtn, styles.editPrimary, busyEdit && { opacity: .5 }]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save &amp; Regenerate</Text></Pressable>
-    </> : <Pressable accessibilityRole="button" accessibilityLabel="Save edit" onPress={() => onSaveEdit(false)} style={[styles.editBtn, styles.editPrimary]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save</Text></Pressable>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Save only" onPress={() => onSaveEdit(item, false)} style={styles.editBtn}><Text style={styles.editBtnText}>Save only</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Save and regenerate" disabled={busyEdit} onPress={() => onSaveEdit(item, true)} style={[styles.editBtn, styles.editPrimary, busyEdit && { opacity: .5 }]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save &amp; Regenerate</Text></Pressable>
+    </> : <Pressable accessibilityRole="button" accessibilityLabel="Save edit" onPress={() => onSaveEdit(item, false)} style={[styles.editBtn, styles.editPrimary]}><Text style={[styles.editBtnText, { color: colors.white }]}>Save</Text></Pressable>}
   </View>;
   const liveText = streamState === "regenerate" ? streamText : streamState === "continue" ? `${text}${text && streamText ? (text.endsWith(" ") || text.endsWith("\n") ? "" : " ") : ""}${streamText}` : "";
   return <View style={[styles.messageRow, item.role === "USER" ? styles.userRow : styles.assistantRow, !isGrouped && styles.groupStart]} {...swipePan.panHandlers}>
