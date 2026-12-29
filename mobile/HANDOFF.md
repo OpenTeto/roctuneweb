@@ -743,3 +743,20 @@ Web-parity was already in place for rounds 20–26; this round is **pure present
 - **NPC rows polish (`53f8473`, `7db6337`).** Editor NPC rows: 40pt avatar, name + role on separate lines, `pencil-outline` / `trash-outline` icon buttons (34pt tap targets, same testIDs/labels). The header `Add` text link became a dashed full-width **“Add character”** row under the list (hidden at the 6 cap and while the form is open; testID `character-editor-npc-add` kept). Inspector LiveMind accordions: the static up/down icon swap was replaced by a shared `AccordionChevron` (rotation animation), the memory section header is an uppercase 11pt label with a tone dot per list, memory items are pills (`obsidian700`, hairline border, wrapping) with an inline X instead of a text "Remove", and the add row's text button became a 36pt round `+` button that turns `accent` when the draft is non-empty. Add/remove handlers, 160-char clamps and all testIDs untouched.
 - **Quick-generate strip (`5103182`).** Visual parity with `ChatComposer`: a rounded 24-ish container with the input and a 36pt `arrow-up` send pill; while generating the pill shows an `ActivityIndicator` (no text label change needed since the button is icon-only and keeps `accessibilityLabel="Generate & review"`). Disabled state = `obsidian700` fill. Placeholder, `returnKeyType="send"`, NOR-302 `ErrorNotice` and `generating` guard unchanged.
 - **Intentionally left as-is.** Save-bar spinner comes from the existing shared `Button busy`; error notice stays the shared `ErrorNotice` (same as every other screen). Section open/closed state is local to the mounted editor form, so it resets per card like the rest of the draft. The Inspector "Side chars" add/edit form, NPC avatar picks (no removal, web has none), and `cardType` SCENARIO prompt semantics were not touched. No device/emulator run per instructions; layout, chevron timing and chip wrapping still need a hardware smoke test.
+
+## QA smoke checklist (Samsung A27 / Expo Go) — 2026-12-29
+Owner runs this on device; each step = expected result. Static gates (tsc/lint/export/parity/tiers) are green up to round 27 (`19eb7d4`).
+1. `cd mobile && npm run start:lan` (or `--tunnel`) → Expo Go opens the app, no red screen on boot.
+2. Sign in with email → chat list loads; kill the app, reopen → still signed in (SecureStore cookie shim).
+3. Google sign-in shows the "use email/guest" note (native OAuth not configured yet) — not an error.
+4. Open a chat → send a message → tokens stream; tap Stop mid-stream → partial message persists, no crash.
+5. Navigate back mid-stream → app stays responsive; reopen chat → no ghost stream.
+6. Long-press a message → Edit / Copy / Pin / Delete / Fork; regenerate + continue render on the assistant row; swipe left/right on a swiped reply changes variant.
+7. Keyboard: composer grows multiline, list stays scrollable, send works with keyboard open; no overlap on A27 (no notch, gesture nav).
+8. Inspector (shinobi via `NORYS_MOBILE_TIER_GRANT=1` when enabled server-side): pinned add/remove, automation switches persist across reload, Style tab tier-lock for free.
+9. Export → html/md/txt → Android share sheet opens, file readable.
+10. Airplane mode → offline banner appears; sent message queues; reconnect → banner clears and resend fires.
+11. Character editor: create card with gallery photo (permission prompt OK), add NPC (+avatar), save; card shows everywhere; Discover catalog avatars render correctly (regression audit-26).
+12. cardType = Scenario card → first generated reply header behaves like web (`### Scenario:`).
+13. Deep link `norys://` opens the app (scheme registered in app.json).
+Known untested-on-device risks: photo picker memory on huge originals, sheet scroll while keyboard is up, Expo Go vs dev-build differences (none expected: image-picker/sharing/secure-store all Expo Go-compatible).
