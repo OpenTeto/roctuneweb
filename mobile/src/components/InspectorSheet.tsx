@@ -3,10 +3,11 @@ import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, 
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useApp } from "../state/AppContext";
 import { AppText, Button, Card, Input, SegmentedControl, Sheet, EmptyState } from "../ui";
 import { Slider } from "../ui/Slider";
-import { colors, radii, typography } from "../theme/tokens";
+import { colors, motion, radii, typography } from "../theme/tokens";
 import {
   addChatMemory,
   deleteChatMemory,
@@ -651,7 +652,7 @@ export function InspectorSheet({
                     </Text>
                     {note.trim() ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} /> : null}
                   </View>
-                  <Ionicons name={showNote ? "chevron-up" : "chevron-down"} size={15} color={colors.alabaster400} />
+                  <AccordionChevron open={showNote} />
                 </Pressable>
                 {showNote ? (
                   <Card>
@@ -969,10 +970,18 @@ export function InspectorSheet({
                             borderTopColor: colors.hairline,
                           }}
                         >
-                          <Text style={{ color: colors.alabaster200, fontSize: 12, fontFamily: typography.sansMedium }}>
+                          <Text
+                            style={{
+                              color: isExpanded ? colors.accentTint : colors.alabaster300,
+                              fontSize: 11,
+                              fontFamily: typography.sansMedium,
+                              textTransform: "uppercase",
+                              letterSpacing: 0.4,
+                            }}
+                          >
                             {memCount > 0 ? `Memory & secrets · ${memCount}` : "Memory & secrets"}
                           </Text>
-                          <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={15} color={colors.alabaster400} />
+                          <AccordionChevron open={isExpanded} />
                         </Pressable>
 
                         {isExpanded ? (
@@ -1009,28 +1018,40 @@ export function InspectorSheet({
                                   borderTopColor: colors.hairline,
                                 }}
                               >
-                                <Text style={{ color: section.tone, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4 }}>
-                                  {section.label}
-                                </Text>
-                                {section.items.map((item) => (
-                                  <View key={item} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                                    <Text style={{ flex: 1, color: colors.alabaster200, fontSize: 12, lineHeight: 17 }}>{item}</Text>
-                                    <Pressable
-                                      testID={`inspector-npc-${npc.name}-${section.key}-remove`}
-                                      accessibilityRole="button"
-                                      accessibilityLabel={`Remove ${section.key}: ${item}`}
-                                      hitSlop={6}
-                                      onPress={() =>
-                                        void updateSingleNpc(npc.name, (c) => ({
-                                          ...c,
-                                          [section.key]: (c[section.key] ?? []).filter((x) => x !== item),
-                                        }))
-                                      }
-                                    >
-                                      <Text style={{ color: colors.alabaster400, fontSize: 12 }}>Remove</Text>
-                                    </Pressable>
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: section.tone }} />
+                                  <Text style={{ color: section.tone, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                                    {section.label}
+                                  </Text>
+                                </View>
+                                {section.items.length > 0 ? (
+                                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                                    {section.items.map((item) => (
+                                      <View key={item} style={st.chip}>
+                                        <Text style={st.chipText} numberOfLines={2}>
+                                          {item}
+                                        </Text>
+                                        <Pressable
+                                          testID={`inspector-npc-${npc.name}-${section.key}-remove`}
+                                          accessibilityRole="button"
+                                          accessibilityLabel={`Remove ${section.key}: ${item}`}
+                                          hitSlop={8}
+                                          onPress={() =>
+                                            void updateSingleNpc(npc.name, (c) => ({
+                                              ...c,
+                                              [section.key]: (c[section.key] ?? []).filter((x) => x !== item),
+                                            }))
+                                          }
+                                          style={st.chipX}
+                                        >
+                                          <Ionicons name="close" size={12} color={colors.alabaster300} />
+                                        </Pressable>
+                                      </View>
+                                    ))}
                                   </View>
-                                ))}
+                                ) : (
+                                  <Text style={{ color: colors.muted, fontSize: 11.5 }}>None yet</Text>
+                                )}
                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                                   <Input
                                     value={npcMemDraft[section.key]}
@@ -1057,16 +1078,15 @@ export function InspectorSheet({
                                       setNpcMemDraft((d) => ({ ...d, [section.key]: "" }));
                                     }}
                                     style={{
-                                      minHeight: 36,
-                                      paddingHorizontal: 12,
-                                      borderRadius: radii.pill,
-                                      backgroundColor: colors.obsidian700,
+                                      width: 36,
+                                      height: 36,
+                                      borderRadius: 18,
+                                      backgroundColor: npcMemDraft[section.key].trim() ? colors.accent : colors.obsidian700,
                                       alignItems: "center",
                                       justifyContent: "center",
-                                      opacity: npcMemDraft[section.key].trim() ? 1 : 0.45,
                                     }}
                                   >
-                                    <Text style={{ color: section.tone, fontSize: 12.5, fontFamily: typography.sansSemiBold }}>Add</Text>
+                                    <Ionicons name="add" size={18} color={colors.white} />
                                   </Pressable>
                                 </View>
                               </View>
@@ -1130,7 +1150,7 @@ export function InspectorSheet({
                         style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
                       >
                         <Text style={{ color: colors.alabaster400, fontSize: 12 }}>View system prompt</Text>
-                        <Ionicons name={showPromptPreview ? "chevron-up" : "chevron-down"} size={14} color={colors.alabaster400} />
+                        <AccordionChevron open={showPromptPreview} />
                       </Pressable>
                       {showPromptPreview ? (
                         <View style={{ backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 10, padding: 10 }}>
@@ -1212,4 +1232,52 @@ export function InspectorSheet({
   );
 }
 
-const st = StyleSheet.create({ kav: { justifyContent: "flex-end" } });
+
+/** Animated chevron used by the accordion headers (replaces the static up/down icon swap). */
+function AccordionChevron({ open }: { open: boolean }) {
+  const rotation = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    rotation.value = withTiming(open ? 1 : 0, {
+      duration: motion.timingFast,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [open, rotation]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value * 180}deg` }],
+  }));
+  return (
+    <Animated.View style={style}>
+      <Ionicons name="chevron-down" size={15} color={colors.alabaster400} />
+    </Animated.View>
+  );
+}
+
+const st = StyleSheet.create({ kav: { justifyContent: "flex-end" },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    maxWidth: "100%",
+    paddingLeft: 10,
+    paddingRight: 4,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.obsidian700,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
+  chipText: {
+    flexShrink: 1,
+    color: colors.alabaster200,
+    fontFamily: typography.sans,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  chipX: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
