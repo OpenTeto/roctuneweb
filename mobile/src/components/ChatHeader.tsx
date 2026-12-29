@@ -56,7 +56,7 @@ export function ChatHeader({
   return (
     <View style={styles.wrap}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={onBack}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={10} onPress={onBack}>
           <Ionicons name="chevron-back" size={25} color={colors.accent} />
         </Pressable>
         <Pressable
@@ -95,13 +95,13 @@ export function ChatHeader({
           >
             <Text style={[styles.quotaText, { color: quotaColor }]}>{quotaText}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Export chat" hitSlop={8} onPress={onExport}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Export chat" hitSlop={12} onPress={onExport}>
             <Ionicons name="share-outline" size={21} color={colors.accent} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tier.limits.allowInspector ? "Open Inspector" : "Open Inspector (locked on current plan)"}
-            hitSlop={8}
+            hitSlop={12}
             onPress={onInspector}
             style={styles.inspectorButton}
           >

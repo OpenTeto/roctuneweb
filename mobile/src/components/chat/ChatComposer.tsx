@@ -17,13 +17,13 @@ export const ChatComposer = memo(function ChatComposer({ draft, busy, onDraft, o
   const empty = !busy && draft.trim().length === 0;
   return <View style={styles.composerWrap}>
     <View style={styles.pickerRow}>
-      <Pressable onPress={onPersona} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>◉ {persona}</Text></Pressable>
-      <Pressable onPress={onPreset} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>✦ {activePresetId || presets[0] || "Preset"}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Choose persona, current ${persona}`} hitSlop={4} onPress={onPersona} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>◉ {persona}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Choose preset, current ${activePresetId || presets[0] || "Preset"}`} hitSlop={4} onPress={onPreset} style={styles.pickerChip}><Text numberOfLines={1} style={styles.pickerText}>✦ {activePresetId || presets[0] || "Preset"}</Text></Pressable>
     </View>
     <View style={styles.composer}>
       <Input value={draft} onChangeText={onDraft} placeholder="Write a message…" multiline maxLength={CHAR_LIMIT} accessibilityLabel="Message" style={{ flex: 1, maxHeight: layout.composeMaxHeight, textAlignVertical: "top", paddingTop: 9, paddingBottom: 9 }} onSubmitEditing={onSend} />
       {count > 0 && <Text style={[styles.charCount, count >= CHAR_WARN && styles.charCountWarn, count >= CHAR_LIMIT && styles.charCountLimit]} accessibilityLabel={`${count} of ${CHAR_LIMIT} characters`}>{count}</Text>}
-      <Pressable accessibilityRole="button" accessibilityLabel={busy ? "Stop generation" : "Send message"} accessibilityState={{ disabled: empty }} disabled={empty} onPress={busy ? onStop : onSend} onPressIn={() => { scale.value = withSpring(.94); }} onPressOut={() => { scale.value = withSpring(1); }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={busy ? "Stop generation" : "Send message"} accessibilityState={{ disabled: empty }} disabled={empty} hitSlop={6} onPress={busy ? onStop : onSend} onPressIn={() => { scale.value = withSpring(.94); }} onPressOut={() => { scale.value = withSpring(1); }}>
         <Animated.View style={[styles.sendButton, pressStyle, busy && styles.stopButton, empty && styles.sendDisabled]}>
           <Ionicons name={busy ? "stop" : "arrow-up"} size={19} color={colors.white} />
         </Animated.View>
