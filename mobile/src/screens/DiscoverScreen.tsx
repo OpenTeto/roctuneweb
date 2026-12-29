@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   pillActive: { backgroundColor: colors.frost },
-  pillText: { color: "#AEAEB2", fontFamily: typography.sansMedium, fontSize: 12.5 },
+  pillText: { color: colors.alabaster250, fontFamily: typography.sansMedium, fontSize: 12.5 },
   pillTextActive: { color: colors.tabBar },
   spotlight: {
     borderRadius: radii.cardLarge,
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.obsidian700,
   },
-  tagChipText: { color: "#AEAEB2", fontFamily: typography.sans, fontSize: 11 },
+  tagChipText: { color: colors.alabaster250, fontFamily: typography.sans, fontSize: 11 },
   entryFooter: {
     flexDirection: "row",
     gap: spacing.sm,
