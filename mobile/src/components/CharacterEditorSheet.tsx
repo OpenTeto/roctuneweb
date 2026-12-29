@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -14,7 +15,8 @@ import { useApp } from "../state/AppContext";
 import { Avatar, Button, ErrorNotice, Input } from "../ui";
 import { APPLE_AVATAR_SWATCHES, resolveAvatarColorHex } from "../lib/avatar";
 import { reportClientError } from "../lib/errors";
-import { normalizeNpcProfiles } from "../lib/llm/config";
+import { fetchWithAppwriteAuth } from "../lib/appwrite/client";
+import { normalizeNpcProfiles, type NpcProfile } from "../lib/llm/config";
 import type { CharacterCard, CharacterCardInput } from "../lib/schema";
 import { colors, radii, spacing, typography } from "../theme/tokens";
 
@@ -110,11 +112,65 @@ function CharacterEditorForm({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draftSideCharacters, setDraftSideCharacters] = useState<NpcProfile[]>(
+    normalizeNpcProfiles(initialDraft?.sideCharacters ?? [], 6)
+  );
+  const [aiIdea, setAiIdea] = useState("");
+  const [generating, setGenerating] = useState(false);
+
+  /** Web CardEditorModal "Draft fields from a short prompt" helper. */
+  const handleAiDraft = async () => {
+    const idea = aiIdea.trim();
+    if (!idea || generating || busy) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const res = await fetchWithAppwriteAuth("/api/llm/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cardType: initialCard?.cardType ?? "CHARACTER",
+          idea,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        card?: Partial<CharacterCardInput>;
+      };
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      const c = data.card;
+      if (c) {
+        setName(c.name || "");
+        setTagline(c.tagline || "");
+        setPersonality(c.personality || "");
+        setAppearance(c.appearance || "");
+        setBackstory(c.backstory || "");
+        setScenario(c.scenario || "");
+        setFirstMessage(c.firstMessage || "");
+        setExampleDialogues(c.exampleDialogues || "");
+        setCustomRules(c.customRules || "");
+        setTagsRaw(Array.isArray(c.tags) ? c.tags.join(", ") : "");
+        if (Array.isArray(c.sideCharacters)) {
+          setDraftSideCharacters(normalizeNpcProfiles(c.sideCharacters, 6));
+        }
+        if (!initialCard && c.name) {
+          setColorHex(resolveAvatarColorHex(undefined, c.name));
+        }
+        setAiIdea("");
+      }
+    } catch (err) {
+      setError(reportClientError("NOR-302", err));
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const typedUrl = avatarUrl.trim();
   const avatarValue = typedUrl || savedImage;
   const sideCharacters = normalizeNpcProfiles(
-    initialCard?.sideCharacters ?? initialDraft?.sideCharacters ?? [],
+    draftSideCharacters.length > 0
+      ? draftSideCharacters
+      : initialCard?.sideCharacters ?? initialDraft?.sideCharacters ?? [],
     6
   );
   const sideCharacterAvatars =
@@ -208,6 +264,38 @@ function CharacterEditorForm({
             showsVerticalScrollIndicator={false}
           >
             {error ? <ErrorNotice message={error} /> : null}
+
+            {/* Inline AI draft helper — web CardEditorModal parity */}
+            <View style={st.aiBox}>
+              <Text style={st.aiLabel}>Draft fields from a short prompt</Text>
+              <View style={st.aiRow}>
+                <TextInput
+                  testID="character-editor-ai-idea"
+                  accessibilityLabel="Draft fields from a short prompt"
+                  value={aiIdea}
+                  onChangeText={setAiIdea}
+                  placeholder="e.g. Night-shift diner cook who quietly runs an underground courier drop…"
+                  placeholderTextColor={colors.alabaster400}
+                  editable={!generating && !busy}
+                  style={st.aiInput}
+                />
+                <Pressable
+                  testID="character-editor-ai-draft"
+                  accessibilityRole="button"
+                  accessibilityLabel="Draft with AI"
+                  disabled={generating || !aiIdea.trim() || busy}
+                  onPress={() => void handleAiDraft()}
+                  style={[
+                    st.aiBtn,
+                    (generating || !aiIdea.trim() || busy) && { opacity: 0.5 },
+                  ]}
+                >
+                  <Text style={st.aiBtnText}>
+                    {generating ? "Generating…" : "Draft with AI"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
 
             <View style={st.avatarSection}>
               <Avatar
@@ -459,6 +547,49 @@ const st = StyleSheet.create({
   removeImage: {
     color: colors.danger,
     fontFamily: typography.sansMedium,
+    fontSize: 13,
+  },
+  aiBox: {
+    gap: spacing.sm,
+    backgroundColor: colors.obsidian800,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    padding: spacing.md,
+  },
+  aiLabel: {
+    color: colors.accent,
+    fontFamily: typography.sansMedium,
+    fontSize: 13,
+  },
+  aiRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  aiInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 40,
+    borderRadius: radii.input,
+    backgroundColor: colors.obsidian700,
+    color: colors.white,
+    fontFamily: typography.sans,
+    fontSize: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  aiBtn: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radii.pill,
+    backgroundColor: colors.obsidian700,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  aiBtnText: {
+    color: colors.accent,
+    fontFamily: typography.sansSemiBold,
     fontSize: 13,
   },
   multiline: {
