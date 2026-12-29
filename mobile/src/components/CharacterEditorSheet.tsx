@@ -20,17 +20,26 @@ import { normalizeNpcProfiles, type NpcProfile } from "../lib/llm/config";
 import type { CharacterCard, CharacterCardInput } from "../lib/schema";
 import { colors, radii, spacing, typography } from "../theme/tokens";
 
+const MAX_SIDE_CHARACTERS = 6;
+const EMPTY_NPC_DRAFT: NpcProfile = {
+  name: "",
+  role: "",
+  personality: "",
+  appearance: "",
+};
+
 /**
  * Mobile port of web `src/components/CardEditorModal.tsx`: the full Studio
  * character editor (name*, tagline, personality, appearance, backstory,
  * scenario, first message, example dialogues, system prompt/custom rules,
- * tags, avatar + colour, side-character passthrough).
+ * tags, avatar + colour, side characters).
  *
  * Labels, placeholders, the required-name validation, the 15-tag cap and the
  * per-field length limits mirror web; the same clamps also live in
  * `saveCharacterCard`. Web's image file-picker is replaced by an avatar image
  * URL field + live preview because the app has no image-picker dependency.
- * Side-character editing (web's NPC rows) stays a documented web-only leftover.
+ * Side characters reuse web's `NpcProfile` shape and its 6-entry cap; avatars
+ * per NPC stay web-only (existing `sideCharacterAvatars` pass through).
  */
 export interface CharacterEditorSheetProps {
   visible: boolean;
@@ -112,9 +121,15 @@ function CharacterEditorForm({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draftSideCharacters, setDraftSideCharacters] = useState<NpcProfile[]>(
-    normalizeNpcProfiles(initialDraft?.sideCharacters ?? [], 6)
+  const [sideCharacters, setSideCharacters] = useState<NpcProfile[]>(() =>
+    normalizeNpcProfiles(
+      initialCard?.sideCharacters ?? initialDraft?.sideCharacters ?? [],
+      MAX_SIDE_CHARACTERS
+    )
   );
+  const [showNpcForm, setShowNpcForm] = useState(false);
+  const [editingNpcName, setEditingNpcName] = useState<string | null>(null);
+  const [npcDraft, setNpcDraft] = useState<NpcProfile>(EMPTY_NPC_DRAFT);
   const [aiIdea, setAiIdea] = useState("");
   const [generating, setGenerating] = useState(false);
 
@@ -151,7 +166,7 @@ function CharacterEditorForm({
         setCustomRules(c.customRules || "");
         setTagsRaw(Array.isArray(c.tags) ? c.tags.join(", ") : "");
         if (Array.isArray(c.sideCharacters)) {
-          setDraftSideCharacters(normalizeNpcProfiles(c.sideCharacters, 6));
+          setSideCharacters(normalizeNpcProfiles(c.sideCharacters, MAX_SIDE_CHARACTERS));
         }
         if (!initialCard && c.name) {
           setColorHex(resolveAvatarColorHex(undefined, c.name));
@@ -167,14 +182,47 @@ function CharacterEditorForm({
 
   const typedUrl = avatarUrl.trim();
   const avatarValue = typedUrl || savedImage;
-  const sideCharacters = normalizeNpcProfiles(
-    draftSideCharacters.length > 0
-      ? draftSideCharacters
-      : initialCard?.sideCharacters ?? initialDraft?.sideCharacters ?? [],
-    6
-  );
   const sideCharacterAvatars =
     initialCard?.sideCharacterAvatars ?? initialDraft?.sideCharacterAvatars ?? {};
+
+  /** Web CardEditorModal `handleSaveNpc`: same clamps, same duplicate-name rule. */
+  const handleSaveNpc = () => {
+    const cleanName = npcDraft.name.trim();
+    if (!cleanName) return;
+    const profile: NpcProfile = {
+      name: cleanName.slice(0, 36),
+      role: npcDraft.role.trim().slice(0, 60),
+      personality: npcDraft.personality.trim().slice(0, 140),
+      appearance: npcDraft.appearance.trim().slice(0, 100),
+    };
+    const normalized = normalizeNpcProfiles([profile], 1);
+    if (normalized.length === 0) {
+      setError("Enter a valid character name (avoid list labels like One or Narrator).");
+      return;
+    }
+    const cleanProfile = normalized[0];
+    const matchKey = (editingNpcName ?? cleanProfile.name).toLowerCase();
+    const exists = sideCharacters.some((c) => c.name.toLowerCase() === matchKey);
+    setSideCharacters((prev) =>
+      exists
+        ? prev.map((c) => (c.name.toLowerCase() === matchKey ? cleanProfile : c))
+        : [...prev, cleanProfile].slice(0, MAX_SIDE_CHARACTERS)
+    );
+    setShowNpcForm(false);
+    setEditingNpcName(null);
+    setNpcDraft(EMPTY_NPC_DRAFT);
+    setError(null);
+  };
+
+  /** Web removes an NPC row immediately (no confirmation dialog). */
+  const removeNpc = (npcName: string) => {
+    setSideCharacters((prev) => prev.filter((c) => c.name !== npcName));
+    if (editingNpcName === npcName) {
+      setShowNpcForm(false);
+      setEditingNpcName(null);
+      setNpcDraft(EMPTY_NPC_DRAFT);
+    }
+  };
 
   const handleSave = async () => {
     if (busy) return;
@@ -450,13 +498,158 @@ function CharacterEditorForm({
               style={st.multiline}
             />
 
-            {sideCharacters.length > 0 ? (
-              <Text style={st.hint}>
-                {`${sideCharacters.length} side character${
-                  sideCharacters.length === 1 ? "" : "s"
-                } kept from the card (side-character editing is Studio-only for now).`}
-              </Text>
-            ) : null}
+            {/* Optional side characters — web CardEditorModal NPC section */}
+            <View style={st.npcCard}>
+              <View style={st.npcHeader}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={st.npcTitle}>
+                    {`Side characters (${sideCharacters.length}/${MAX_SIDE_CHARACTERS})`}
+                  </Text>
+                  <Text style={st.hint}>
+                    Optional · auto-loaded into every new chat with distinct voices
+                  </Text>
+                </View>
+                {sideCharacters.length < MAX_SIDE_CHARACTERS ? (
+                  <Pressable
+                    testID="character-editor-npc-add"
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showNpcForm && !editingNpcName ? "Cancel" : "Add side character"
+                    }
+                    hitSlop={8}
+                    onPress={() => {
+                      if (showNpcForm && !editingNpcName) {
+                        setShowNpcForm(false);
+                      } else {
+                        setEditingNpcName(null);
+                        setNpcDraft(EMPTY_NPC_DRAFT);
+                        setShowNpcForm(true);
+                      }
+                    }}
+                  >
+                    <Text style={st.npcAddText}>
+                      {showNpcForm && !editingNpcName ? "Cancel" : "Add"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {sideCharacters.length === 0 && !showNpcForm ? (
+                <Text style={[st.hint, st.npcEmpty]}>
+                  No side characters yet. Add roommates, rivals, or friends here — or mention
+                  them in the AI Draft prompt above.
+                </Text>
+              ) : (
+                sideCharacters.map((npc) => (
+                  <View key={npc.name} style={st.npcRow}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={st.npcName} numberOfLines={1}>
+                        {npc.name}
+                        {npc.role ? (
+                          <Text style={st.npcRole}>{`  ${npc.role}`}</Text>
+                        ) : null}
+                      </Text>
+                      {npc.personality ? (
+                        <Text style={st.npcPersonality}>{npc.personality}</Text>
+                      ) : null}
+                      {npc.appearance ? (
+                        <Text style={st.hint}>{`Look: ${npc.appearance}`}</Text>
+                      ) : null}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                      <Pressable
+                        testID={`character-editor-npc-edit-${npc.name}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit ${npc.name}`}
+                        hitSlop={6}
+                        onPress={() => {
+                          setEditingNpcName(npc.name);
+                          setNpcDraft(npc);
+                          setShowNpcForm(true);
+                        }}
+                        style={st.npcIconBtn}
+                      >
+                        <Text style={st.npcIconText}>Edit</Text>
+                      </Pressable>
+                      <Pressable
+                        testID={`character-editor-npc-remove-${npc.name}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${npc.name}`}
+                        hitSlop={6}
+                        onPress={() => removeNpc(npc.name)}
+                        style={st.npcIconBtn}
+                      >
+                        <Text style={[st.npcIconText, { color: colors.danger }]}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))
+              )}
+
+              {showNpcForm ? (
+                <View style={st.npcForm}>
+                  <Input
+                    value={npcDraft.name}
+                    onChangeText={(v) => setNpcDraft((d) => ({ ...d, name: v }))}
+                    placeholder="Name (e.g. Bella)…"
+                    maxLength={36}
+                    testID="character-editor-npc-name"
+                  />
+                  <Input
+                    value={npcDraft.role}
+                    onChangeText={(v) => setNpcDraft((d) => ({ ...d, role: v }))}
+                    placeholder="Role (e.g. roommate, rival)…"
+                    maxLength={60}
+                    testID="character-editor-npc-role"
+                  />
+                  <Input
+                    value={npcDraft.personality}
+                    onChangeText={(v) => setNpcDraft((d) => ({ ...d, personality: v }))}
+                    placeholder="Distinct personality & voice (e.g. blunt, dry deadpan, flirty)…"
+                    maxLength={140}
+                    testID="character-editor-npc-personality"
+                  />
+                  <Input
+                    value={npcDraft.appearance}
+                    onChangeText={(v) => setNpcDraft((d) => ({ ...d, appearance: v }))}
+                    placeholder="Appearance (optional)…"
+                    maxLength={100}
+                    testID="character-editor-npc-appearance"
+                  />
+                  <View style={st.npcFormActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancel side character"
+                      hitSlop={6}
+                      onPress={() => {
+                        setShowNpcForm(false);
+                        setEditingNpcName(null);
+                        setNpcDraft(EMPTY_NPC_DRAFT);
+                      }}
+                      style={st.npcCancelBtn}
+                    >
+                      <Text style={st.npcCancelText}>Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      testID="character-editor-npc-save"
+                      accessibilityRole="button"
+                      accessibilityLabel={editingNpcName ? "Update" : "Add character"}
+                      accessibilityState={{ disabled: !npcDraft.name.trim() }}
+                      disabled={!npcDraft.name.trim()}
+                      onPress={handleSaveNpc}
+                      style={[
+                        st.npcSaveBtn,
+                        !npcDraft.name.trim() && { opacity: 0.5 },
+                      ]}
+                    >
+                      <Text style={st.npcSaveText}>
+                        {editingNpcName ? "Update" : "Add character"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+            </View>
 
             <Button
               title={busy ? "Saving…" : initialCard ? "Save changes" : "Save card"}
@@ -605,5 +798,100 @@ const st = StyleSheet.create({
     color: colors.muted,
     fontFamily: typography.sans,
     fontSize: 12,
+  },
+  npcCard: {
+    backgroundColor: colors.obsidian800,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  npcHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  npcTitle: {
+    color: colors.white,
+    fontFamily: typography.sansMedium,
+    fontSize: 13.5,
+  },
+  npcAddText: {
+    color: colors.accent,
+    fontFamily: typography.sansSemiBold,
+    fontSize: 13,
+  },
+  npcEmpty: {
+    fontStyle: "italic",
+    paddingVertical: spacing.xs,
+  },
+  npcRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+    paddingTop: spacing.sm,
+  },
+  npcName: {
+    color: colors.white,
+    fontFamily: typography.sansSemiBold,
+    fontSize: 13,
+  },
+  npcRole: {
+    color: colors.alabaster400,
+    fontFamily: typography.sans,
+    fontSize: 11.5,
+  },
+  npcPersonality: {
+    color: colors.alabaster200,
+    fontFamily: typography.sans,
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  npcIconBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  npcIconText: {
+    color: colors.alabaster400,
+    fontFamily: typography.sansMedium,
+    fontSize: 12,
+  },
+  npcForm: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.hairline,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
+  },
+  npcFormActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: spacing.sm,
+  },
+  npcCancelBtn: {
+    minHeight: 32,
+    paddingHorizontal: spacing.md,
+    justifyContent: "center",
+  },
+  npcCancelText: {
+    color: colors.alabaster400,
+    fontFamily: typography.sans,
+    fontSize: 12.5,
+  },
+  npcSaveBtn: {
+    minHeight: 32,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  npcSaveText: {
+    color: colors.white,
+    fontFamily: typography.sansSemiBold,
+    fontSize: 12.5,
   },
 });
