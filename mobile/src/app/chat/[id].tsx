@@ -54,6 +54,7 @@ export default function ChatScreen() {
   const [characterDetail, setCharacterDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedTarget, setFailedTarget] = useState<ChatMessage | null>(null);
+  const [failedSend, setFailedSend] = useState<{ history: Array<{ role: "USER" | "ASSISTANT"; content: string }>; nextOrderIndex: number } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [editText, setEditText] = useState("");
@@ -120,7 +121,7 @@ export default function ChatScreen() {
 
   async function completeLast(mode: "regenerate" | "continue" | "new", target: ChatMessage | null, opts?: { history?: Array<{ role: "USER" | "ASSISTANT"; content: string }>; nextOrderIndex?: number }) {
     if (busy || !a.user || !chat || !character || !a.online) return;
-    setError(null); setBusy(true); setStream("");
+    setError(null); setFailedTarget(null); setFailedSend(null); setBusy(true); setStream("");
     setStreamTarget(target && (mode === "regenerate" || mode === "continue") ? { id: target.id, mode } : null);
     const controller = new AbortController();
     streamAbortRef.current = controller;
@@ -130,7 +131,7 @@ export default function ChatScreen() {
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: promptHistory, samplers, continueMode: mode === "continue" });
       const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
-      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error || `Server returned ${res.status}`); }
+      if (!res.ok) { const data = await res.json().catch(() => ({})); if (data?.tierSnapshot && typeof data.tierSnapshot === "object") a.setTierSnapshot(data.tierSnapshot); throw new Error(data?.error || `Server returned ${res.status}`); }
       a.applyQuotaHeaders(res.headers);
       const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
       if (!mountedRef.current || controller.signal.aborted) return;
@@ -147,7 +148,7 @@ export default function ChatScreen() {
         setRows((prev) => prev.map((m) => m.id === target.id ? { ...m, swipes, activeSwipeIndex: active, updatedAt: now } : m));
         await updateMessageSwipes(a.user.uid, chat.id, target.id, swipes, active, rows.at(-1)?.id === target.id ? swipes[active] : undefined, now);
       }
-    } catch { if (mountedRef.current && !controller.signal.aborted) { if (target) setFailedTarget(target); setError("Yanıt alınamadı. Yeniden deneyebilirsin."); } }
+    } catch (e) { if (mountedRef.current && !controller.signal.aborted) { if (target) setFailedTarget(target); else if (opts?.history) setFailedSend({ history: opts.history, nextOrderIndex: opts.nextOrderIndex ?? (rows.at(-1)?.orderIndex ?? -1) + 1 }); setError(e instanceof Error && e.message ? e.message : "Yanıt alınamadı. Yeniden deneyebilirsin."); } }
     finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) { setStream(""); setStreamTarget(null); setBusy(false); } }
   }
   async function forkFrom(target: ChatMessage) {
@@ -239,17 +240,22 @@ export default function ChatScreen() {
       }
       return false;
     }
-    setError(null); setDraft(""); setBusy(true);
+    setError(null); setFailedTarget(null); setFailedSend(null); setDraft(""); setBusy(true);
     const controller = new AbortController();
     streamAbortRef.current = controller;
     let serverAccepted = false;
+    let retryHistory: Array<{ role: "USER" | "ASSISTANT"; content: string }> | null = null;
+    let retryNextOrderIndex = 0;
     try {
       const next = [...userMessages, { role: "USER" as const, content: text }];
-      await appendMessage(a.user.uid, chat.id, { role: "USER", content: text, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 1 });
+      const userOrderIndex = (rows.at(-1)?.orderIndex ?? -1) + 1;
+      retryHistory = next;
+      retryNextOrderIndex = userOrderIndex + 1;
+      await appendMessage(a.user.uid, chat.id, { role: "USER", content: text, orderIndex: userOrderIndex });
       const samplers = chat.useSamplerOverride ? { ...(a.activePreset || DEFAULT_SAMPLERS), temperature: chat.temperatureOverride, topP: chat.topPOverride, minP: chat.minPOverride, repetitionPenalty: chat.repetitionPenaltyOverride, maxTokens: chat.maxTokensOverride } : a.activePreset || DEFAULT_SAMPLERS;
       const prompt = buildPromptMessages({ writingStyle: a.settings?.writingStyle || "GROUNDED_MODERN", styleOverride: chat.styleOverride, customSystemPrompt: a.settings?.customSystemPrompt || "", character, persona: a.activePersona ? { name: a.activePersona.name, description: a.activePersona.description } : null, memorySummary: chat.memorySummary, pinnedMemories: memories.map((m) => m.text), liveState: chat.liveState, authorsNote: chat.authorsNote, messages: next, samplers });
       const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json", "X-Norys-Client-Message-ID": stableMessageId, "X-Norys-Chat-ID": chat.id }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
-      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data?.error || `Server returned ${res.status}`); }
+      if (!res.ok) { const data = await res.json().catch(() => ({})); if (data?.tierSnapshot && typeof data.tierSnapshot === "object") a.setTierSnapshot(data.tierSnapshot); throw new Error(data?.error || `Server returned ${res.status}`); }
       serverAccepted = true;
       a.applyQuotaHeaders(res.headers);
       const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
@@ -266,7 +272,7 @@ export default function ChatScreen() {
         queued.push({ chatId: chat.id, text, clientMessageId: stableMessageId });
         await AsyncStorage.setItem(key, JSON.stringify(queued));
         setError("Connection dropped. Message queued for retry.");
-      } else setError(e instanceof Error ? e.message : String(e));
+      } else { if (retryHistory) setFailedSend({ history: retryHistory, nextOrderIndex: retryNextOrderIndex }); setError(e instanceof Error ? e.message : String(e)); }
       return false;
     }
     finally { if (streamAbortRef.current === controller) streamAbortRef.current = null; if (mountedRef.current) setBusy(false); }
@@ -328,7 +334,7 @@ export default function ChatScreen() {
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: 8 }}>
       <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
-      {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
+      {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={100} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
       {!!stream && !streamTarget && <View style={styles.streamBubble}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&!streamTarget&&<View style={styles.pendingBubble}><ActivityIndicator size="small" color={colors.accent}/></View>}
       {failedTarget && <View style={styles.failedBubble}><Pressable testID="chat-stream-retry" accessibilityRole="button" accessibilityLabel="Yanıt alınamadı — tekrar dene" onPress={() => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); }} style={styles.failedPress}><Text style={styles.failedText}>Yanıt alınamadı — tekrar dene</Text></Pressable></View>}
