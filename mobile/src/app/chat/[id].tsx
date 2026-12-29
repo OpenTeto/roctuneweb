@@ -37,6 +37,7 @@ const styles = StyleSheet.create({
   failedPress: { minHeight: 44, justifyContent: "center" },
   failedText: { color: colors.accentTint, fontSize: 13 },
   listWrap: { flex: 1 },
+  listContent: { padding: 16 },
   // Sits inside listWrap, i.e. above the composer row (which carries insets.bottom),
   // so the pill is never under the home indicator.
   jumpLatest: { position: "absolute", right: 18, bottom: 12, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong },
@@ -247,10 +248,12 @@ export default function ChatScreen() {
     finally { if (mountedRef.current) setBusy(false); }
   }
   function startEdit(item: ChatMessage) { setEditingId(item.id); setEditText(item.swipes[item.activeSwipeIndex] || item.swipes[0] || ""); }
-  function cancelEdit() { setEditingId(null); setEditText(""); }
-  async function saveEdit(msg: ChatMessage, index: number, regenerateAfter: boolean) {
+  const cancelEdit = useCallback(() => { setEditingId(null); setEditText(""); }, []);
+  async function saveEdit(msg: ChatMessage, regenerateAfter: boolean) {
     const clean = editText.trim();
     if (!clean || !a.user || !chat || busy) return;
+    const index = rows.findIndex((m) => m.id === msg.id);
+    if (index < 0) return;
     void Haptics.selectionAsync();
     const prevSwipes = msg.swipes; const prevUpdatedAt = msg.updatedAt;
     const nextSwipes = [...msg.swipes]; nextSwipes[msg.activeSwipeIndex] = clean;
@@ -272,6 +275,7 @@ export default function ChatScreen() {
     }
   }
   const saveEditRef = useRef(saveEdit); saveEditRef.current = saveEdit;
+  const handleSaveEdit = useCallback((item: ChatMessage, regenerateAfter: boolean) => { void saveEditRef.current(item, regenerateAfter); }, []);
   function messageActions(item: ChatMessage) {
     if (item.role === "USER") {
       const editAction = { text: "Edit", onPress: () => startEdit(item) };
@@ -311,7 +315,7 @@ export default function ChatScreen() {
     setRows((prev) => prev.map((m) => m.id === message.id ? { ...m, activeSwipeIndex: index, updatedAt: now } : m));
     void updateMessageActiveSwipe(a.user.uid, chat.id, message.id, index, message.swipes.length, rows.at(-1)?.id === message.id ? message.swipes[index] : undefined, now).catch((e) => { if (mountedRef.current) setError(String(e)); });
   }, [busy, a.user, chat, rows]);
-  const renderMessageItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} mainName={character?.name || "Assistant"} sideAvatars={character?.sideCharacterAvatars} editing={editingId === item.id} editText={editingId === item.id ? editText : ""} busyEdit={busy} streamState={streamTarget?.id === item.id ? streamTarget.mode : undefined} streamText={stream} isGrouped={index > 0 && rows[index - 1]?.role === item.role} onEditText={setEditText} onSaveEdit={(regenerate) => void saveEditRef.current(item, index, regenerate)} onCancelEdit={cancelEdit} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage, character, editingId, editText, busy, streamTarget, stream, rows]);
+  const renderMessageItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => <MessageRow item={item} text={normalizeRoleplayAsterisks(item.swipes[item.activeSwipeIndex] || item.swipes[0] || "")} mainName={character?.name || "Assistant"} sideAvatars={character?.sideCharacterAvatars} editing={editingId === item.id} editText={editingId === item.id ? editText : ""} busyEdit={busy} streamState={streamTarget?.id === item.id ? streamTarget.mode : undefined} streamText={streamTarget?.id === item.id ? stream : ""} isGrouped={index > 0 && rows[index - 1]?.role === item.role} onEditText={setEditText} onSaveEdit={handleSaveEdit} onCancelEdit={cancelEdit} onLongPress={stableMessageActions} onSwipe={onSwipeMessage} />, [stableMessageActions, onSwipeMessage, character, editingId, editText, busy, streamTarget, stream, rows, handleSaveEdit, cancelEdit]);
 
   async function sendMessage(text: string, queueOnFailure = true, clientMessageId?: string): Promise<boolean> {
     if (!text || busy || !a.user || !chat || !character) return false;
@@ -429,16 +433,28 @@ export default function ChatScreen() {
       },
     });
   }
+  const handleBack = useCallback(() => router.back(), []);
+  const handleShowCharacter = useCallback(() => setCharacterDetail(true), []);
+  const handleRenamePress = useCallback(() => setRenaming(true), []);
+  const handleInspectorPress = useCallback(() => setInspector(true), []);
+  const headerDeleteRef = useRef(confirmDeleteCurrentChat);
+  headerDeleteRef.current = confirmDeleteCurrentChat;
+  const handleDeletePress = useCallback(() => headerDeleteRef.current(), []);
+  const openExportMenu = () => Alert.alert("Export chat", `${rows.length}${rows.length >= 100 ? "+" : ""} ${rows.length === 1 ? "message" : "messages"}`, [{ text: "Web Transcript (.html)", onPress: () => void exportChat("html") }, { text: "Markdown (.md)", onPress: () => void exportChat("md") }, { text: "Plain Text (.txt)", onPress: () => void exportChat("txt") }, { text: "Cancel", style: "cancel" }]);
+  const headerExportRef = useRef(openExportMenu);
+  headerExportRef.current = openExportMenu;
+  const handleExportPress = useCallback(() => headerExportRef.current(), []);
+  const handleListContentSizeChange = useCallback(() => { if (nearLatestRef.current) listRef.current?.scrollToEnd({ animated: true }); }, []);
   if (!chat || !character) return <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, backgroundColor: colors.black }}><Text style={{ color: colors.alabaster200 }}>This chat is unavailable.</Text><Button title="Back to chats" onPress={() => router.back()} /></View>;
   // iOS shrinks via KeyboardAvoidingView padding; Android resizes the window itself
   // (app.json android.softwareKeyboardLayoutMode = "resize"), so behavior stays
   // undefined there to avoid double padding.
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: insets.top + 4 }}>
-      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", `${rows.length}${rows.length >= 100 ? "+" : ""} ${rows.length === 1 ? "message" : "messages"}`, [{ text: "Web Transcript (.html)", onPress: () => void exportChat("html") }, { text: "Markdown (.md)", onPress: () => void exportChat("md") }, { text: "Plain Text (.txt)", onPress: () => void exportChat("txt") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
+      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={handleBack} onShowCharacter={handleShowCharacter} onRename={handleRenamePress} onDelete={handleDeletePress} onExport={handleExportPress} onInspector={handleInspectorPress} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       <View style={styles.listWrap}>
-        {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={16} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatestRef.current) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
+        {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={styles.listContent} renderItem={renderMessageItem} initialNumToRender={20} maxToRenderPerBatch={12} windowSize={9} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={16} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={handleListContentSizeChange} /> : <SkeletonRows count={5} />}
         {!nearLatest && <Pressable testID="chat-jump-latest" accessibilityRole="button" accessibilityLabel={pendingStream ? "New reply streaming — jump to latest message" : "Jump to latest message"} onPress={jumpToLatest} style={[styles.jumpLatest, pendingStream && styles.jumpLatestPending]}><View style={styles.jumpLatestDot} /><Text style={styles.jumpLatestText}>↓ Latest</Text></Pressable>}
       </View>
       {!!stream && !streamTarget && <View style={styles.streamBubble}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&!streamTarget&&<View style={styles.pendingBubble}><ActivityIndicator size="small" color={colors.accent}/></View>}

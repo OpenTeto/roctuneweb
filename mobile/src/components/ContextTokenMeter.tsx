@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { StyleSheet, Text } from "react-native";
 import type { ContextBreakdown } from "../lib/llm/config";
 import { colors, typography } from "../theme/tokens";
@@ -10,7 +10,7 @@ const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0
  * Uses the same 90% auto-summary threshold as web ChatView; the meter turns
  * warning at that point and danger near the hard limit.
  */
-export function ContextTokenMeter({ breakdown }: { breakdown: ContextBreakdown | null }) {
+export const ContextTokenMeter = memo(function ContextTokenMeter({ breakdown }: { breakdown: ContextBreakdown | null }) {
   if (!breakdown) return null;
   const { totalTokens, contextLimit, reserveTokens } = breakdown;
   const usableBudget = Math.max(1, contextLimit - reserveTokens);
@@ -24,7 +24,7 @@ export function ContextTokenMeter({ breakdown }: { breakdown: ContextBreakdown |
       ≈{compact(totalTokens)} / {compact(contextLimit)}
     </Text>
   );
-}
+});
 
 const styles = StyleSheet.create({
   meter: { fontFamily: typography.mono, fontSize: 9.5 },

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -44,6 +44,19 @@ export function AccountScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedUid, setCopiedUid] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
+  const mountedRef = useRef(true);
+  const copiedUidTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copiedUidTimerRef.current) {
+        clearTimeout(copiedUidTimerRef.current);
+        copiedUidTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!editingName) setNameDraft(fallbackName);
@@ -64,11 +77,11 @@ export function AccountScreen() {
     try {
       await account.updateName({ name: clean });
       await a.refreshUser();
-      setEditingName(false);
+      if (mountedRef.current) setEditingName(false);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
+      if (mountedRef.current) setActionError(err instanceof Error ? err.message : String(err));
     } finally {
-      setSavingName(false);
+      if (mountedRef.current) setSavingName(false);
     }
   };
 
@@ -77,8 +90,13 @@ export function AccountScreen() {
     try {
       await Clipboard.setStringAsync(user.uid);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (!mountedRef.current) return;
       setCopiedUid(true);
-      setTimeout(() => setCopiedUid(false), 2000);
+      if (copiedUidTimerRef.current) clearTimeout(copiedUidTimerRef.current);
+      copiedUidTimerRef.current = setTimeout(() => {
+        copiedUidTimerRef.current = null;
+        if (mountedRef.current) setCopiedUid(false);
+      }, 2000);
     } catch {
       // Ignore clipboard permission errors
     }

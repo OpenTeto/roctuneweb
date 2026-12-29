@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { CharacterCard } from "../lib/schema";
@@ -14,7 +14,7 @@ import { colors, radii, typography } from "../theme/tokens";
  * Inspector / export / tier badge / remaining-quota chip on the right, with a
  * muted mono context-token meter beneath it.
  */
-export function ChatHeader({
+export const ChatHeader = memo(function ChatHeader({
   character,
   title,
   tier,
@@ -119,7 +119,7 @@ export function ChatHeader({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 5, gap: 3 },
