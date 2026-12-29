@@ -17,8 +17,10 @@ import type { CharacterCard, ChatMemory, ChatSession } from "../lib/schema";
 import {
   DEFAULT_SAMPLERS,
   parseLiveMindState,
+  serializeLiveMindState,
   WRITING_STYLE_LABELS,
   WRITING_STYLE_PROMPTS,
+  type NpcProfile,
   type WritingStyle,
 } from "../lib/llm/config";
 import { fetchWithAppwriteAuth } from "../lib/appwrite/client";
@@ -28,6 +30,14 @@ import { ContextTokenMeter } from "./ContextTokenMeter";
 type InspectorMessage = { role: "USER" | "ASSISTANT"; content: string; orderIndex?: number };
 
 const KEEP_RECENT = 6;
+const MAX_SIDE_CHARACTERS = 6;
+const EMPTY_NPC_DRAFT: NpcProfile = {
+  name: "",
+  role: "",
+  personality: "",
+  appearance: "",
+  relationship: "",
+};
 
 function healthColor(ratio: number) {
   return ratio >= 0.95 ? colors.danger : ratio >= 0.9 ? colors.warning : colors.alabaster400;
@@ -72,6 +82,15 @@ export function InspectorSheet({
   const [savedFlash, setSavedFlash] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [tab, setTab] = useState<"memory" | "character" | "style">("memory");
+  const [showAddNpc, setShowAddNpc] = useState(false);
+  const [editingNpcName, setEditingNpcName] = useState<string | null>(null);
+  const [npcDraft, setNpcDraft] = useState<NpcProfile>(EMPTY_NPC_DRAFT);
+  const [expandedNpcKey, setExpandedNpcKey] = useState<string | null>(null);
+  const [npcMemDraft, setNpcMemDraft] = useState<{
+    knows: string;
+    unknown: string;
+    pinned: string;
+  }>({ knows: "", unknown: "", pinned: "" });
   const userUid = app.user?.uid;
 
   const limits = app.tierSnapshot.limits;
@@ -230,6 +249,62 @@ export function InspectorSheet({
   const liveMind = useMemo(() => parseLiveMindState(chat.liveState), [chat.liveState]);
   const liveMindCount =
     liveMind.charKnows.length + liveMind.unknownToChar.length + liveMind.characters.length;
+
+  /** Web ChatView `handleUpdateLiveState`: serialize the whole LiveMind state. */
+  const updateLiveState = async (next: Parameters<typeof serializeLiveMindState>[0]) => {
+    if (!app.user) return;
+    try {
+      await updateChatMemory(app.user.uid, chat.id, {
+        liveState: serializeLiveMindState(next),
+      });
+    } catch (e) {
+      Alert.alert("Could not save", String(e));
+    }
+  };
+
+  /** Web InspectorPanel `updateSingleNpc`. */
+  const updateSingleNpc = async (targetName: string, updater: (npc: NpcProfile) => NpcProfile) => {
+    const targetKey = targetName.toLowerCase();
+    await updateLiveState({
+      ...liveMind,
+      characters: liveMind.characters.map((c) =>
+        c.name.toLowerCase() === targetKey ? updater(c) : c
+      ),
+      updatedAt: Date.now(),
+    });
+  };
+
+  /** Web InspectorPanel `handleSaveNpcProfile`: same clamps and memory preservation. */
+  const handleSaveNpcProfile = async () => {
+    const cleanName = npcDraft.name.trim();
+    if (!cleanName) return;
+    const matchKey = (editingNpcName ?? cleanName).toLowerCase();
+    const existing = liveMind.characters.find((c) => c.name.toLowerCase() === matchKey);
+    const cleanRel = (npcDraft.relationship ?? "").trim().slice(0, 120);
+    const profile: NpcProfile = {
+      name: cleanName.slice(0, 36),
+      role: npcDraft.role.trim().slice(0, 60),
+      personality: npcDraft.personality.trim().slice(0, 140),
+      appearance: npcDraft.appearance.trim().slice(0, 100),
+      ...(cleanRel ? { relationship: cleanRel } : {}),
+      ...(existing?.knows && existing.knows.length > 0 ? { knows: existing.knows } : {}),
+      ...(existing?.unknown && existing.unknown.length > 0 ? { unknown: existing.unknown } : {}),
+      ...(existing?.pinned && existing.pinned.length > 0 ? { pinned: existing.pinned } : {}),
+    };
+    const nextChars = existing
+      ? liveMind.characters.map((c) =>
+          c.name.toLowerCase() === matchKey ? profile : c
+        )
+      : [...liveMind.characters, profile].slice(0, MAX_SIDE_CHARACTERS);
+    await updateLiveState({
+      ...liveMind,
+      characters: nextChars,
+      updatedAt: Date.now(),
+    });
+    setShowAddNpc(false);
+    setEditingNpcName(null);
+    setNpcDraft(EMPTY_NPC_DRAFT);
+  };
 
   const usageRatio = breakdown ? breakdown.totalTokens / Math.max(1, breakdown.contextLimit) : 0;
   const usagePct = Math.min(100, Math.round(usageRatio * 100));
@@ -521,7 +596,10 @@ export function InspectorSheet({
                           ))}
                         </View>
                       ) : null}
-                      <Text style={{ color: colors.muted, fontSize: 11 }}>Extracted on sync; read-only here.</Text>
+                      <Text style={{ color: colors.muted, fontSize: 11 }}>
+                        Extracted on sync. Full side-character management lives in the Side
+                        chars tab.
+                      </Text>
                     </>
                   )}
                 </Card>
@@ -597,26 +675,346 @@ export function InspectorSheet({
           ) : null}
 
           {tab === "character" ? (
-            <Card style={{ gap: 10 }}>
-              <Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 18 }}>{charName}</Text>
-              {character?.tagline ? <Text style={{ color: colors.accentTint, fontSize: 12 }}>{character.tagline}</Text> : null}
-              {[
-                ["Personality", character?.personality],
-                ["Scenario", character?.scenario],
-                ["Backstory", character?.backstory],
-                ["Appearance", character?.appearance],
-                ["First message", character?.firstMessage],
-                ["Example dialogue", character?.exampleDialogues],
-              ]
-                .filter(([, v]) => Boolean(v && String(v).trim()))
-                .map(([label, v]) => (
-                  <View key={label} style={{ gap: 2 }}>
-                    <Text style={{ color: colors.alabaster400, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4 }}>{label}</Text>
-                    <AppText variant="prose">{String(v)}</AppText>
-                  </View>
-                ))}
-              <Text style={{ color: colors.muted, fontSize: 12 }}>Character card fields are read-only here — edits live in Studio on web.</Text>
-            </Card>
+            <>
+              <Card style={{ gap: 10 }}>
+                <Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 18 }}>{charName}</Text>
+                {character?.tagline ? <Text style={{ color: colors.accentTint, fontSize: 12 }}>{character.tagline}</Text> : null}
+                {[
+                  ["Personality", character?.personality],
+                  ["Scenario", character?.scenario],
+                  ["Backstory", character?.backstory],
+                  ["Appearance", character?.appearance],
+                  ["First message", character?.firstMessage],
+                  ["Example dialogue", character?.exampleDialogues],
+                ]
+                  .filter(([, v]) => Boolean(v && String(v).trim()))
+                  .map(([label, v]) => (
+                    <View key={label} style={{ gap: 2 }}>
+                      <Text style={{ color: colors.alabaster400, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4 }}>{label}</Text>
+                      <AppText variant="prose">{String(v)}</AppText>
+                    </View>
+                  ))}
+                <Text style={{ color: colors.muted, fontSize: 12 }}>Character card fields are read-only here — edit them in Studio.</Text>
+              </Card>
+
+              {/* LiveMind side characters — web InspectorPanel Side chars tab */}
+              <View style={{ gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }}>
+                  <Text style={{ color: colors.alabaster400, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                    Side characters ({liveMind.characters.length})
+                  </Text>
+                  {liveMind.characters.length < MAX_SIDE_CHARACTERS ? (
+                    <Pressable
+                      testID="inspector-npc-add"
+                      accessibilityRole="button"
+                      accessibilityLabel={showAddNpc && !editingNpcName ? "Cancel adding side character" : "Add side character"}
+                      hitSlop={8}
+                      onPress={() => {
+                        if (showAddNpc && !editingNpcName) {
+                          setShowAddNpc(false);
+                        } else {
+                          setEditingNpcName(null);
+                          setNpcDraft(EMPTY_NPC_DRAFT);
+                          setShowAddNpc(true);
+                        }
+                      }}
+                    >
+                      <Text style={{ color: colors.accent, fontFamily: typography.sansSemiBold, fontSize: 12 }}>
+                        {showAddNpc && !editingNpcName ? "Cancel" : "Add"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                {showAddNpc ? (
+                  <Card style={{ gap: 8 }}>
+                    <Text style={{ color: colors.white, fontSize: 12, fontFamily: typography.sansSemiBold }}>
+                      {editingNpcName ? `Edit ${editingNpcName}` : "New side character"}
+                    </Text>
+                    <Input
+                      value={npcDraft.name}
+                      onChangeText={(v) => setNpcDraft((d) => ({ ...d, name: v }))}
+                      placeholder="Name (e.g. Sakura)"
+                      maxLength={36}
+                      testID="inspector-npc-name"
+                    />
+                    <Input
+                      value={npcDraft.role}
+                      onChangeText={(v) => setNpcDraft((d) => ({ ...d, role: v }))}
+                      placeholder="Role (e.g. roommate)"
+                      maxLength={60}
+                      testID="inspector-npc-role"
+                    />
+                    <Input
+                      value={npcDraft.personality}
+                      onChangeText={(v) => setNpcDraft((d) => ({ ...d, personality: v }))}
+                      placeholder="Personality & voice…"
+                      maxLength={140}
+                      testID="inspector-npc-personality"
+                    />
+                    <Input
+                      value={npcDraft.appearance}
+                      onChangeText={(v) => setNpcDraft((d) => ({ ...d, appearance: v }))}
+                      placeholder="Look / appearance (optional)…"
+                      maxLength={100}
+                      testID="inspector-npc-appearance"
+                    />
+                    <Input
+                      value={npcDraft.relationship ?? ""}
+                      onChangeText={(v) => setNpcDraft((d) => ({ ...d, relationship: v }))}
+                      placeholder="Relationship / dynamic (optional)…"
+                      maxLength={120}
+                      testID="inspector-npc-relationship"
+                    />
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Cancel side character"
+                        hitSlop={6}
+                        onPress={() => {
+                          setShowAddNpc(false);
+                          setEditingNpcName(null);
+                          setNpcDraft(EMPTY_NPC_DRAFT);
+                        }}
+                        style={{ minHeight: 32, paddingHorizontal: 12, justifyContent: "center" }}
+                      >
+                        <Text style={{ color: colors.alabaster400, fontSize: 12.5 }}>Cancel</Text>
+                      </Pressable>
+                      <Pressable
+                        testID="inspector-npc-save"
+                        accessibilityRole="button"
+                        accessibilityLabel={editingNpcName ? "Update side character" : "Save side character"}
+                        accessibilityState={{ disabled: !npcDraft.name.trim() }}
+                        disabled={!npcDraft.name.trim()}
+                        onPress={() => void handleSaveNpcProfile()}
+                        style={{
+                          minHeight: 32,
+                          paddingHorizontal: 16,
+                          borderRadius: radii.pill,
+                          backgroundColor: colors.accent,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          opacity: npcDraft.name.trim() ? 1 : 0.5,
+                        }}
+                      >
+                        <Text style={{ color: colors.white, fontSize: 12.5, fontFamily: typography.sansSemiBold }}>
+                          {editingNpcName ? "Update" : "Save"}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </Card>
+                ) : null}
+
+                {liveMind.characters.length === 0 && !showAddNpc ? (
+                  <Card style={{ alignItems: "center", gap: 6, paddingVertical: 24 }}>
+                    <Ionicons name="people-outline" size={22} color={colors.alabaster400} />
+                    <Text style={{ color: colors.white, fontSize: 13.5, fontFamily: typography.sansSemiBold }}>
+                      No side characters yet
+                    </Text>
+                    <Text style={{ color: colors.alabaster400, fontSize: 12, lineHeight: 17, textAlign: "center" }}>
+                      Profiles are created automatically when someone new enters the scene, or add one manually.
+                    </Text>
+                  </Card>
+                ) : (
+                  liveMind.characters.map((npc) => {
+                    const npcKey = npc.name.toLowerCase();
+                    const isExpanded = expandedNpcKey === npcKey;
+                    const knowsList = npc.knows ?? [];
+                    const unknownList = npc.unknown ?? [];
+                    const pinnedList = npc.pinned ?? [];
+                    const memCount = knowsList.length + unknownList.length + pinnedList.length;
+                    return (
+                      <Card key={npc.name} style={{ gap: 6, padding: 0 }}>
+                        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14 }}>
+                          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                            <Text style={{ color: colors.white, fontSize: 14, fontFamily: typography.sansSemiBold }} numberOfLines={1}>
+                              {npc.name}
+                            </Text>
+                            {npc.role ? (
+                              <Text style={{ color: colors.alabaster400, fontSize: 11.5 }} numberOfLines={1}>{npc.role}</Text>
+                            ) : null}
+                            {npc.personality ? (
+                              <Text style={{ color: colors.alabaster200, fontSize: 12.5, lineHeight: 17 }}>{npc.personality}</Text>
+                            ) : null}
+                            {npc.appearance ? (
+                              <Text style={{ color: colors.alabaster400, fontSize: 11.5, lineHeight: 16 }}>{`Look: ${npc.appearance}`}</Text>
+                            ) : null}
+                            {npc.relationship ? (
+                              <Text style={{ color: colors.alabaster250, fontSize: 11.5, lineHeight: 16 }}>{`Dynamic: ${npc.relationship}`}</Text>
+                            ) : null}
+                          </View>
+                          <View style={{ flexDirection: "row", alignItems: "center" }}>
+                            <Pressable
+                              testID={`inspector-npc-edit-${npc.name}`}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Edit ${npc.name}`}
+                              hitSlop={6}
+                              onPress={() => {
+                                setEditingNpcName(npc.name);
+                                setNpcDraft({
+                                  name: npc.name,
+                                  role: npc.role,
+                                  personality: npc.personality,
+                                  appearance: npc.appearance,
+                                  relationship: npc.relationship ?? "",
+                                });
+                                setShowAddNpc(true);
+                              }}
+                              style={{ paddingHorizontal: 6, paddingVertical: 4 }}
+                            >
+                              <Text style={{ color: colors.alabaster400, fontSize: 12 }}>Edit</Text>
+                            </Pressable>
+                            <Pressable
+                              testID={`inspector-npc-remove-${npc.name}`}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remove ${npc.name}`}
+                              hitSlop={6}
+                              onPress={() =>
+                                void updateLiveState({
+                                  ...liveMind,
+                                  characters: liveMind.characters.filter((c) => c.name !== npc.name),
+                                  updatedAt: Date.now(),
+                                })
+                              }
+                              style={{ paddingHorizontal: 6, paddingVertical: 4 }}
+                            >
+                              <Text style={{ color: colors.danger, fontSize: 12 }}>Remove</Text>
+                            </Pressable>
+                          </View>
+                        </View>
+
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Memory and secrets for ${npc.name}`}
+                          accessibilityState={{ expanded: isExpanded }}
+                          onPress={() => {
+                            if (isExpanded) {
+                              setExpandedNpcKey(null);
+                            } else {
+                              setExpandedNpcKey(npcKey);
+                              setNpcMemDraft({ knows: "", unknown: "", pinned: "" });
+                            }
+                          }}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderTopWidth: 1,
+                            borderTopColor: colors.hairline,
+                          }}
+                        >
+                          <Text style={{ color: colors.alabaster200, fontSize: 12, fontFamily: typography.sansMedium }}>
+                            {memCount > 0 ? `Memory & secrets · ${memCount}` : "Memory & secrets"}
+                          </Text>
+                          <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={15} color={colors.alabaster400} />
+                        </Pressable>
+
+                        {isExpanded ? (
+                          <View style={{ borderTopWidth: 1, borderTopColor: colors.hairline }}>
+                            {([
+                              {
+                                key: "knows" as const,
+                                label: `Knows privately (${knowsList.length})`,
+                                items: knowsList,
+                                tone: colors.success,
+                                placeholder: `Only ${npc.name} knows…`,
+                              },
+                              {
+                                key: "unknown" as const,
+                                label: `Unknown to ${npc.name} (${unknownList.length})`,
+                                items: unknownList,
+                                tone: colors.warning,
+                                placeholder: `Hidden from ${npc.name}…`,
+                              },
+                              {
+                                key: "pinned" as const,
+                                label: `Pinned for ${npc.name} (${pinnedList.length})`,
+                                items: pinnedList,
+                                tone: colors.accent,
+                                placeholder: `Lasting fact for ${npc.name}…`,
+                              },
+                            ]).map((section) => (
+                              <View
+                                key={section.key}
+                                style={{
+                                  gap: 8,
+                                  padding: 12,
+                                  borderTopWidth: section.key === "knows" ? 0 : 1,
+                                  borderTopColor: colors.hairline,
+                                }}
+                              >
+                                <Text style={{ color: section.tone, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                                  {section.label}
+                                </Text>
+                                {section.items.map((item) => (
+                                  <View key={item} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                                    <Text style={{ flex: 1, color: colors.alabaster200, fontSize: 12, lineHeight: 17 }}>{item}</Text>
+                                    <Pressable
+                                      testID={`inspector-npc-${npc.name}-${section.key}-remove`}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Remove ${section.key}: ${item}`}
+                                      hitSlop={6}
+                                      onPress={() =>
+                                        void updateSingleNpc(npc.name, (c) => ({
+                                          ...c,
+                                          [section.key]: (c[section.key] ?? []).filter((x) => x !== item),
+                                        }))
+                                      }
+                                    >
+                                      <Text style={{ color: colors.alabaster400, fontSize: 12 }}>Remove</Text>
+                                    </Pressable>
+                                  </View>
+                                ))}
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                                  <Input
+                                    value={npcMemDraft[section.key]}
+                                    onChangeText={(v) =>
+                                      setNpcMemDraft((d) => ({ ...d, [section.key]: v }))
+                                    }
+                                    placeholder={section.placeholder}
+                                    maxLength={160}
+                                    style={{ flex: 1, minHeight: 36, backgroundColor: colors.obsidian700 }}
+                                  />
+                                  <Pressable
+                                    testID={`inspector-npc-${npc.name}-${section.key}-add`}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Add ${section.key} for ${npc.name}`}
+                                    accessibilityState={{ disabled: !npcMemDraft[section.key].trim() }}
+                                    disabled={!npcMemDraft[section.key].trim()}
+                                    onPress={() => {
+                                      const clean = npcMemDraft[section.key].trim().slice(0, 160);
+                                      if (!clean) return;
+                                      void updateSingleNpc(npc.name, (c) => ({
+                                        ...c,
+                                        [section.key]: [...(c[section.key] ?? []), clean],
+                                      }));
+                                      setNpcMemDraft((d) => ({ ...d, [section.key]: "" }));
+                                    }}
+                                    style={{
+                                      minHeight: 36,
+                                      paddingHorizontal: 12,
+                                      borderRadius: radii.pill,
+                                      backgroundColor: colors.obsidian700,
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      opacity: npcMemDraft[section.key].trim() ? 1 : 0.45,
+                                    }}
+                                  >
+                                    <Text style={{ color: section.tone, fontSize: 12.5, fontFamily: typography.sansSemiBold }}>Add</Text>
+                                  </Pressable>
+                                </View>
+                              </View>
+                            ))}
+                          </View>
+                        ) : null}
+                      </Card>
+                    );
+                  })
+                )}
+              </View>
+            </>
           ) : null}
 
           {tab === "style" ? (
