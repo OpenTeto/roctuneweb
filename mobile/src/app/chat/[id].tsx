@@ -141,6 +141,7 @@ export default function ChatScreen() {
 
   async function completeLast(mode: "regenerate" | "continue" | "new", target: ChatMessage | null, opts?: { history?: Array<{ role: "USER" | "ASSISTANT"; content: string }>; nextOrderIndex?: number }) {
     if (busy || !a.user || !chat || !character || !a.online) return;
+    if (mode === "regenerate") void Haptics.selectionAsync();
     setError(null); setFailedTarget(null); setFailedSend(null); setBusy(true); setStream("");
     setStreamTarget(target && (mode === "regenerate" || mode === "continue") ? { id: target.id, mode } : null);
     const controller = new AbortController();
@@ -153,7 +154,13 @@ export default function ChatScreen() {
       const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
       if (!res.ok) { const data = await res.json().catch(() => ({})); if (data?.tierSnapshot && typeof data.tierSnapshot === "object") a.setTierSnapshot(data.tierSnapshot); throw new Error(data?.error || `Server returned ${res.status}`); }
       a.applyQuotaHeaders(res.headers);
-      const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
+      let firstToken = true;
+      const result = await consumeChatSSE(res, (acc) => {
+        if (mountedRef.current && !controller.signal.aborted) {
+          if (firstToken && acc.trim().length > 0) { firstToken = false; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }
+          setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true }));
+        }
+      });
       if (!mountedRef.current || controller.signal.aborted) return;
       const generated = normalizeRoleplayAsterisks(result.content).trim();
       if (!generated) throw new Error("The model returned an empty reply.");
@@ -216,7 +223,7 @@ export default function ChatScreen() {
         editAction,
         { text: "Fork", onPress: () => void forkFrom(item) },
         pinned0 ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned0.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text0, "USER") },
-        { text: "Delete", style: "destructive", onPress: () => { if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } },
+        { text: "Delete", style: "destructive", onPress: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } },
       ];
       Alert.alert("Message actions", undefined, [...rest, { text: "Cancel", style: "cancel" }]);
       return;
@@ -230,12 +237,12 @@ export default function ChatScreen() {
     if (item.role === "ASSISTANT" && rows.at(-1)?.id === item.id) actions.push({ text: "Regenerate", onPress: () => void completeLast("regenerate", item) }, { text: "Continue", onPress: () => void completeLast("continue", item) });
     actions.push({ text: "Fork", onPress: () => void forkFrom(item) });
     actions.push(pinned ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text, item.role === "USER" ? "USER" : "AI") });
-    actions.push({ text: "Delete", style: "destructive", onPress: () => { if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } });
+    actions.push({ text: "Delete", style: "destructive", onPress: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } });
     Alert.alert("Message actions", undefined, [...actions, { text: "Cancel", style: "cancel" }]);
   }
   const messageActionsRef = useRef(messageActions);
   messageActionsRef.current = messageActions;
-  const stableMessageActions = useCallback((item: ChatMessage) => messageActionsRef.current(item), []);
+  const stableMessageActions = useCallback((item: ChatMessage) => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); messageActionsRef.current(item); }, []);
 
   const onSwipeMessage = useCallback((message: ChatMessage, dx: number) => {
     if (Math.abs(dx) < 36 || busy || !a.user || !chat) return;
@@ -278,7 +285,13 @@ export default function ChatScreen() {
       if (!res.ok) { const data = await res.json().catch(() => ({})); if (data?.tierSnapshot && typeof data.tierSnapshot === "object") a.setTierSnapshot(data.tierSnapshot); throw new Error(data?.error || `Server returned ${res.status}`); }
       serverAccepted = true;
       a.applyQuotaHeaders(res.headers);
-      const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
+      let firstToken = true;
+      const result = await consumeChatSSE(res, (acc) => {
+        if (mountedRef.current && !controller.signal.aborted) {
+          if (firstToken && acc.trim().length > 0) { firstToken = false; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }
+          setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true }));
+        }
+      });
       if (!mountedRef.current || controller.signal.aborted) return serverAccepted;
       const answer = normalizeRoleplayAsterisks(result.content);
       await appendMessage(a.user.uid, chat.id, { role: "ASSISTANT", content: answer, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 2 });
@@ -299,7 +312,7 @@ export default function ChatScreen() {
   }
   const sendMessageRef = useRef(sendMessage);
   sendMessageRef.current = sendMessage;
-  const handleSend = useCallback(() => { const text = draft.trim(); if (!text || busy) return; setDraft(""); void sendMessageRef.current(text); }, [draft, busy]);
+  const handleSend = useCallback(() => { const text = draft.trim(); if (!text || busy) return; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); pinToLatest(); setDraft(""); void sendMessageRef.current(text); setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }, [draft, busy, pinToLatest]);
   const handleStop = useCallback(() => streamAbortRef.current?.abort(), []);
   const choosePersona = useCallback(() => Alert.alert("Persona", undefined, [...a.personas.map((p) => ({ text: p.name, onPress: () => void a.updateSettings({ activePersonaId: p.id }) })), { text: "User", onPress: () => void a.updateSettings({ activePersonaId: "" }) }, { text: "Cancel", style: "cancel" }]), [a]);
   const choosePreset = useCallback(() => Alert.alert("Preset", undefined, [...a.presets.map((p) => ({ text: p.name, onPress: () => void a.updateSettings({ activePresetId: p.id }) })), { text: "Cancel", style: "cancel" }]), [a]);
