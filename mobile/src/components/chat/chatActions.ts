@@ -44,7 +44,7 @@ export function confirmDeleteChat({
         text: "Delete",
         style: "destructive",
         onPress: () => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
           onDelete();
         },
       },

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Text, View, FlatList, StyleSheet, Pressable, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Text, View, FlatList, StyleSheet, Pressable, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { useApp } from "../../state/AppContext";
 import { Button, AppText, ErrorNotice, SkeletonRows } from "../../ui";
@@ -34,7 +34,10 @@ const styles = StyleSheet.create({
   failedBubble: { marginHorizontal: 16, marginBottom: 8, alignSelf: "flex-start", backgroundColor: colors.assistantBubble, borderRadius: 18, paddingHorizontal: 13 },
   failedPress: { minHeight: 44, justifyContent: "center" },
   failedText: { color: colors.accentTint, fontSize: 13 },
-  jumpLatest: { position: "absolute", right: 18, bottom: 76, zIndex: 2, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong },
+  listWrap: { flex: 1 },
+  jumpLatest: { position: "absolute", right: 18, bottom: 12, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong },
+  jumpLatestPending: { borderColor: colors.accent, backgroundColor: colors.accentDeep },
+  jumpLatestDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accentTint },
   jumpLatestText: { color: colors.alabaster200, fontSize: 12 },
 });
 
@@ -61,6 +64,8 @@ export default function ChatScreen() {
   const [editText, setEditText] = useState("");
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const [nearLatest, setNearLatest] = useState(true);
+  const nearLatestRef = useRef(true);
+  const pendingStream = busy || !!stream;
   const userUid = a.user?.uid;
   const chatId = chat?.id;
   const mountedRef = useRef(true);
@@ -102,11 +107,25 @@ export default function ChatScreen() {
   }, [chat, character, a.tierSnapshot.limits, a.activePreset, a.settings?.writingStyle, a.settings?.customSystemPrompt, a.activePersona, memories, userMessages]);
   const messageKeyExtractor = useCallback((m: ChatMessage) => m.id, []);
   const handleDraft = useCallback((value: string) => setDraft(value), []);
+  // Same 140px pin threshold as web ChatView (`isNearBottomRef`): streaming
+  // only auto-follows while the reader is pinned to the bottom.
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    setNearLatest(contentSize.height - layoutMeasurement.height - contentOffset.y < 96);
+    const pinned = contentSize.height - layoutMeasurement.height - contentOffset.y < 140;
+    nearLatestRef.current = pinned;
+    setNearLatest(pinned);
   }, []);
-  const jumpToLatest = useCallback(() => { listRef.current?.scrollToEnd({ animated: true }); setNearLatest(true); }, []);
+  const pinToLatest = useCallback(() => { nearLatestRef.current = true; setNearLatest(true); }, []);
+  const jumpToLatest = useCallback(() => { listRef.current?.scrollToEnd({ animated: true }); pinToLatest(); }, [pinToLatest]);
+  useEffect(() => {
+    // Composer focus shrinks the list through KeyboardAvoidingView; keep the
+    // last messages visible when the reader was pinned before the keyboard rose.
+    const sub = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => {
+      if (!nearLatestRef.current) return;
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    return () => sub.remove();
+  }, []);
 
   async function syncMemory() {
     if (!a.user || !chat || !character) throw new Error("Chat is unavailable.");
@@ -122,6 +141,7 @@ export default function ChatScreen() {
 
   async function completeLast(mode: "regenerate" | "continue" | "new", target: ChatMessage | null, opts?: { history?: Array<{ role: "USER" | "ASSISTANT"; content: string }>; nextOrderIndex?: number }) {
     if (busy || !a.user || !chat || !character || !a.online) return;
+    if (mode === "regenerate") void Haptics.selectionAsync();
     setError(null); setFailedTarget(null); setFailedSend(null); setBusy(true); setStream("");
     setStreamTarget(target && (mode === "regenerate" || mode === "continue") ? { id: target.id, mode } : null);
     const controller = new AbortController();
@@ -134,7 +154,13 @@ export default function ChatScreen() {
       const res = await fetchWithAppwriteAuthStream("/api/llm/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prompt.messages, samplers }), signal: controller.signal });
       if (!res.ok) { const data = await res.json().catch(() => ({})); if (data?.tierSnapshot && typeof data.tierSnapshot === "object") a.setTierSnapshot(data.tierSnapshot); throw new Error(data?.error || `Server returned ${res.status}`); }
       a.applyQuotaHeaders(res.headers);
-      const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
+      let firstToken = true;
+      const result = await consumeChatSSE(res, (acc) => {
+        if (mountedRef.current && !controller.signal.aborted) {
+          if (firstToken && acc.trim().length > 0) { firstToken = false; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }
+          setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true }));
+        }
+      });
       if (!mountedRef.current || controller.signal.aborted) return;
       const generated = normalizeRoleplayAsterisks(result.content).trim();
       if (!generated) throw new Error("The model returned an empty reply.");
@@ -197,7 +223,7 @@ export default function ChatScreen() {
         editAction,
         { text: "Fork", onPress: () => void forkFrom(item) },
         pinned0 ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned0.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text0, "USER") },
-        { text: "Delete", style: "destructive", onPress: () => { if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } },
+        { text: "Delete", style: "destructive", onPress: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } },
       ];
       Alert.alert("Message actions", undefined, [...rest, { text: "Cancel", style: "cancel" }]);
       return;
@@ -211,12 +237,12 @@ export default function ChatScreen() {
     if (item.role === "ASSISTANT" && rows.at(-1)?.id === item.id) actions.push({ text: "Regenerate", onPress: () => void completeLast("regenerate", item) }, { text: "Continue", onPress: () => void completeLast("continue", item) });
     actions.push({ text: "Fork", onPress: () => void forkFrom(item) });
     actions.push(pinned ? { text: "Unpin memory", onPress: () => a.user && void deleteChatMemory(a.user.uid, chat!.id, pinned.id) } : { text: "Pin this message", onPress: () => a.user && void addChatMemory(a.user.uid, chat!.id, text, item.role === "USER" ? "USER" : "AI") });
-    actions.push({ text: "Delete", style: "destructive", onPress: () => { if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } });
+    actions.push({ text: "Delete", style: "destructive", onPress: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); if (a.user && chat) void deleteSingleMessage(a.user.uid, chat.id, rows, item.id).then(() => setRows((prev) => prev.filter((m) => m.id !== item.id))).catch((e) => setError(String(e))); } });
     Alert.alert("Message actions", undefined, [...actions, { text: "Cancel", style: "cancel" }]);
   }
   const messageActionsRef = useRef(messageActions);
   messageActionsRef.current = messageActions;
-  const stableMessageActions = useCallback((item: ChatMessage) => messageActionsRef.current(item), []);
+  const stableMessageActions = useCallback((item: ChatMessage) => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); messageActionsRef.current(item); }, []);
 
   const onSwipeMessage = useCallback((message: ChatMessage, dx: number) => {
     if (Math.abs(dx) < 36 || busy || !a.user || !chat) return;
@@ -259,7 +285,13 @@ export default function ChatScreen() {
       if (!res.ok) { const data = await res.json().catch(() => ({})); if (data?.tierSnapshot && typeof data.tierSnapshot === "object") a.setTierSnapshot(data.tierSnapshot); throw new Error(data?.error || `Server returned ${res.status}`); }
       serverAccepted = true;
       a.applyQuotaHeaders(res.headers);
-      const result = await consumeChatSSE(res, (acc) => { if (mountedRef.current && !controller.signal.aborted) setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true })); });
+      let firstToken = true;
+      const result = await consumeChatSSE(res, (acc) => {
+        if (mountedRef.current && !controller.signal.aborted) {
+          if (firstToken && acc.trim().length > 0) { firstToken = false; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }
+          setStream(normalizeRoleplayAsterisks(acc, { isStreaming: true }));
+        }
+      });
       if (!mountedRef.current || controller.signal.aborted) return serverAccepted;
       const answer = normalizeRoleplayAsterisks(result.content);
       await appendMessage(a.user.uid, chat.id, { role: "ASSISTANT", content: answer, orderIndex: (rows.at(-1)?.orderIndex ?? -1) + 2 });
@@ -280,7 +312,7 @@ export default function ChatScreen() {
   }
   const sendMessageRef = useRef(sendMessage);
   sendMessageRef.current = sendMessage;
-  const handleSend = useCallback(() => { const text = draft.trim(); if (!text || busy) return; setDraft(""); void sendMessageRef.current(text); }, [draft, busy]);
+  const handleSend = useCallback(() => { const text = draft.trim(); if (!text || busy) return; void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); pinToLatest(); setDraft(""); void sendMessageRef.current(text); setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }, [draft, busy, pinToLatest]);
   const handleStop = useCallback(() => streamAbortRef.current?.abort(), []);
   const choosePersona = useCallback(() => Alert.alert("Persona", undefined, [...a.personas.map((p) => ({ text: p.name, onPress: () => void a.updateSettings({ activePersonaId: p.id }) })), { text: "User", onPress: () => void a.updateSettings({ activePersonaId: "" }) }, { text: "Cancel", style: "cancel" }]), [a]);
   const choosePreset = useCallback(() => Alert.alert("Preset", undefined, [...a.presets.map((p) => ({ text: p.name, onPress: () => void a.updateSettings({ activePresetId: p.id }) })), { text: "Cancel", style: "cancel" }]), [a]);
@@ -329,10 +361,12 @@ export default function ChatScreen() {
     <View style={{ flex: 1, paddingTop: 8 }}>
       <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
-      {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={100} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatest) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
+      <View style={styles.listWrap}>
+        {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={16} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatestRef.current) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
+        {!nearLatest && <Pressable testID="chat-jump-latest" accessibilityRole="button" accessibilityLabel={pendingStream ? "New reply streaming — jump to latest message" : "Jump to latest message"} onPress={jumpToLatest} style={[styles.jumpLatest, pendingStream && styles.jumpLatestPending]}><View style={styles.jumpLatestDot} /><Text style={styles.jumpLatestText}>↓ Latest</Text></Pressable>}
+      </View>
       {!!stream && !streamTarget && <View style={styles.streamBubble}><AppText variant="prose">{stream}<Text style={{color:colors.accent}}>▍</Text></AppText></View>}{busy&&!stream&&!streamTarget&&<View style={styles.pendingBubble}><ActivityIndicator size="small" color={colors.accent}/></View>}
       {failedTarget && <View style={styles.failedBubble}><Pressable testID="chat-stream-retry" accessibilityRole="button" accessibilityLabel="Yanıt alınamadı — tekrar dene" onPress={() => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); }} style={styles.failedPress}><Text style={styles.failedText}>Yanıt alınamadı — tekrar dene</Text></Pressable></View>}
-      {!nearLatest && <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest message" onPress={jumpToLatest} style={styles.jumpLatest}><Text style={styles.jumpLatestText}>↓ Latest</Text></Pressable>}
       <View style={{ paddingBottom: insets.bottom }}>
         <ChatComposer draft={draft} busy={busy} onDraft={handleDraft} onSend={handleSend} onStop={handleStop} persona={a.activePersona?.name || "User"} presets={a.presets.map((p) => p.name)} activePresetId={a.activePreset?.name} onPersona={choosePersona} onPreset={choosePreset} />
       </View>
