@@ -5,6 +5,7 @@
  */
 
 import { colors } from "../theme/tokens";
+import { apiUrl } from "../config";
 
 export interface AvatarSwatch {
   hex: string;
@@ -73,6 +74,11 @@ export function avatarImageSource(avatarValue: string): string | null {
   if (!val) return null;
   if (val.startsWith("data:") || val.startsWith("http") || val.startsWith("file:")) {
     return val;
+  }
+  // Web-relative asset paths (Discover catalog "/discover/*.jpg") live on the
+  // web origin; resolve against the API base instead of treating as base64.
+  if (val.startsWith("/")) {
+    return apiUrl(val);
   }
   return `data:image/jpeg;base64,${val}`;
 }
