@@ -35,6 +35,8 @@ const styles = StyleSheet.create({
   failedPress: { minHeight: 44, justifyContent: "center" },
   failedText: { color: colors.accentTint, fontSize: 13 },
   listWrap: { flex: 1 },
+  // Sits inside listWrap, i.e. above the composer row (which carries insets.bottom),
+  // so the pill is never under the home indicator.
   jumpLatest: { position: "absolute", right: 18, bottom: 12, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.obsidian700, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: colors.hairlineStrong },
   jumpLatestPending: { borderColor: colors.accent, backgroundColor: colors.accentDeep },
   jumpLatestDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accentTint },
@@ -357,8 +359,11 @@ export default function ChatScreen() {
     });
   }
   if (!chat || !character) return <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, backgroundColor: colors.black }}><Text style={{ color: colors.alabaster200 }}>This chat is unavailable.</Text><Button title="Back to chats" onPress={() => router.back()} /></View>;
+  // iOS shrinks via KeyboardAvoidingView padding; Android resizes the window itself
+  // (app.json android.softwareKeyboardLayoutMode = "resize"), so behavior stays
+  // undefined there to avoid double padding.
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
-    <View style={{ flex: 1, paddingTop: 8 }}>
+    <View style={{ flex: 1, paddingTop: insets.top + 4 }}>
       <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       <View style={styles.listWrap}>

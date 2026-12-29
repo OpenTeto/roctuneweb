@@ -203,6 +203,7 @@ export function AccountScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
+                hitSlop={6}
                 onPress={() => setEditingName(false)}
                 style={st.chipBtn}
               >
@@ -211,6 +212,7 @@ export function AccountScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Save display name"
+                hitSlop={6}
                 disabled={savingName || !nameDraft.trim()}
                 onPress={() => void handleSaveName()}
                 style={[st.chipBtn, st.chipBtnPrimary, (savingName || !nameDraft.trim()) && { opacity: 0.5 }]}
@@ -222,6 +224,7 @@ export function AccountScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Edit display name"
+              hitSlop={6}
               onPress={() => {
                 setNameDraft(fallbackName);
                 setEditingName(true);
@@ -259,6 +262,7 @@ export function AccountScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={copiedUid ? "Copied" : "Copy account ID"}
+              hitSlop={6}
               onPress={() => void handleCopyUid()}
               style={st.copyBtn}
             >
