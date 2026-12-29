@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Image } from "expo-image";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -17,6 +18,8 @@ import { APPLE_AVATAR_SWATCHES, resolveAvatarColorHex } from "../lib/avatar";
 import { reportClientError } from "../lib/errors";
 import { fetchWithAppwriteAuth } from "../lib/appwrite/client";
 import { normalizeNpcProfiles, type NpcProfile } from "../lib/llm/config";
+import { pickCardAvatar, pickNpcAvatar, sideCharacterAvatarKey } from "../lib/avatarImage";
+import { getSideCharacterAvatar, type SideCharacterAvatarMap } from "../lib/chat/npcAvatars";
 import type { CardType, CharacterCard, CharacterCardInput } from "../lib/schema";
 import { colors, radii, spacing, typography } from "../theme/tokens";
 
@@ -36,10 +39,11 @@ const EMPTY_NPC_DRAFT: NpcProfile = {
  *
  * Labels, placeholders, the required-name validation, the 15-tag cap and the
  * per-field length limits mirror web; the same clamps also live in
- * `saveCharacterCard`. Web's image file-picker is replaced by an avatar image
- * URL field + live preview because the app has no image-picker dependency.
- * Side characters reuse web's `NpcProfile` shape and its 6-entry cap; avatars
- * per NPC stay web-only (existing `sideCharacterAvatars` pass through).
+ * `saveCharacterCard`. Web's image file-picker is mirrored with
+ * expo-image-picker + expo-image-manipulator (`lib/avatarImage.ts`: 256px /
+ * JPEG 0.82 card, 128px / 0.80 NPC, same 340000 / 120000 char budgets); the
+ * URL field stays as an alternative. Side characters reuse web's `NpcProfile`
+ * shape and its 6-entry cap, with the per-NPC `sideCharacterAvatars` map.
  */
 export interface CharacterEditorSheetProps {
   visible: boolean;
@@ -133,6 +137,12 @@ function CharacterEditorForm({
   const [showNpcForm, setShowNpcForm] = useState(false);
   const [editingNpcName, setEditingNpcName] = useState<string | null>(null);
   const [npcDraft, setNpcDraft] = useState<NpcProfile>(EMPTY_NPC_DRAFT);
+  const [sideCharacterAvatars, setSideCharacterAvatars] = useState<SideCharacterAvatarMap>(
+    () => ({ ...(initialCard?.sideCharacterAvatars ?? initialDraft?.sideCharacterAvatars ?? {}) })
+  );
+  const [pickingAvatar, setPickingAvatar] = useState(false);
+  const [pickedBase64, setPickedBase64] = useState(false);
+  const [pickingNpcKey, setPickingNpcKey] = useState<string | null>(null);
   const [aiIdea, setAiIdea] = useState("");
   const [generating, setGenerating] = useState(false);
 
@@ -188,13 +198,47 @@ function CharacterEditorForm({
   /** Keep a legacy DRAWABLE avatar as-is; a freshly typed URL is a BASE64 image. */
   const avatarType = !avatarValue
     ? "INITIALS"
-    : typedUrl
+    : pickedBase64 || typedUrl
       ? "BASE64"
       : initialCard?.avatarType === "DRAWABLE"
         ? "DRAWABLE"
         : "BASE64";
-  const sideCharacterAvatars =
-    initialCard?.sideCharacterAvatars ?? initialDraft?.sideCharacterAvatars ?? {};
+  /** Web `handleImagePick`: pick → downscale → BASE64 data URL on the card. */
+  const handlePickCardAvatar = async () => {
+    if (pickingAvatar) return;
+    setPickingAvatar(true);
+    try {
+      const res = await pickCardAvatar();
+      if (res.status === "ok") {
+        setAvatarUrl("");
+        setSavedImage(res.dataUrl);
+        setPickedBase64(true);
+        setError(null);
+      } else if (res.status !== "cancelled") {
+        setError(res.message);
+      }
+    } finally {
+      setPickingAvatar(false);
+    }
+  };
+
+  /** Web NPC row file input: pick → 128px JPEG → `sideCharacterAvatars[key]`. */
+  const handlePickNpcAvatar = async (npcName: string) => {
+    const key = sideCharacterAvatarKey(npcName);
+    if (!key || pickingNpcKey) return;
+    setPickingNpcKey(key);
+    try {
+      const res = await pickNpcAvatar();
+      if (res.status === "ok") {
+        setSideCharacterAvatars((prev) => ({ ...prev, [key]: res.dataUrl }));
+        setError(null);
+      } else if (res.status !== "cancelled") {
+        setError(res.message);
+      }
+    } finally {
+      setPickingNpcKey(null);
+    }
+  };
 
   /** Web CardEditorModal `handleSaveNpc`: same clamps, same duplicate-name rule. */
   const handleSaveNpc = () => {
@@ -417,19 +461,29 @@ function CharacterEditorForm({
               maxLength={2048}
               testID="character-editor-avatar-url"
             />
-            {savedImage && avatarUrl.trim() !== savedImage ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Remove avatar image"
-                hitSlop={8}
-                onPress={() => {
-                  setAvatarUrl("");
-                  setSavedImage("");
-                }}
-              >
-                <Text style={st.removeImage}>Remove image</Text>
-              </Pressable>
-            ) : null}
+            <View style={st.avatarActions}>
+              <Button
+                title={pickingAvatar ? "Choosing…" : "Choose photo"}
+                kind="secondary"
+                busy={pickingAvatar}
+                onPress={() => void handlePickCardAvatar()}
+                testID="character-editor-avatar-pick"
+              />
+              {savedImage && avatarUrl.trim() !== savedImage ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove avatar image"
+                  hitSlop={8}
+                  onPress={() => {
+                    setAvatarUrl("");
+                    setSavedImage("");
+                    setPickedBase64(false);
+                  }}
+                >
+                  <Text style={st.removeImage}>Remove image</Text>
+                </Pressable>
+              ) : null}
+            </View>
 
             <Input
               label="Name *"
@@ -569,8 +623,33 @@ function CharacterEditorForm({
                   them in the AI Draft prompt above.
                 </Text>
               ) : (
-                sideCharacters.map((npc) => (
+                sideCharacters.map((npc) => {
+                  const npcKey = sideCharacterAvatarKey(npc.name);
+                  const npcAvatar = getSideCharacterAvatar(sideCharacterAvatars, npc.name);
+                  return (
                   <View key={npc.name} style={st.npcRow}>
+                    <Pressable
+                      testID={`character-editor-npc-avatar-${npc.name}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Upload avatar for ${npc.name}`}
+                      accessibilityState={{ busy: pickingNpcKey === npcKey }}
+                      hitSlop={6}
+                      onPress={() => void handlePickNpcAvatar(npc.name)}
+                      style={st.npcAvatar}
+                    >
+                      {npcAvatar ? (
+                        <Image
+                          source={{ uri: npcAvatar }}
+                          alt={npc.name}
+                          accessibilityLabel={npc.name}
+                          style={st.npcAvatarImg}
+                        />
+                      ) : (
+                        <Text style={st.npcAvatarText}>
+                          {npc.name.trim().slice(0, 2).toUpperCase()}
+                        </Text>
+                      )}
+                    </Pressable>
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={st.npcName} numberOfLines={1}>
                         {npc.name}
@@ -612,7 +691,8 @@ function CharacterEditorForm({
                       </Pressable>
                     </View>
                   </View>
-                ))
+                  );
+                })
               )}
 
               {showNpcForm ? (
@@ -778,6 +858,30 @@ const st = StyleSheet.create({
     color: colors.danger,
     fontFamily: typography.sansMedium,
     fontSize: 13,
+  },
+  avatarActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+  },
+  npcAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: colors.obsidian600,
+  },
+  npcAvatarImg: {
+    width: 32,
+    height: 32,
+  },
+  npcAvatarText: {
+    color: colors.alabaster200,
+    fontFamily: typography.sansSemiBold,
+    fontSize: 11,
   },
   aiBox: {
     gap: spacing.sm,

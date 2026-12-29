@@ -63,7 +63,13 @@
           "imageWidth": 160
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Norys uses your photos so you can pick a character or side-character avatar. Photos stay in your card data."
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": false
