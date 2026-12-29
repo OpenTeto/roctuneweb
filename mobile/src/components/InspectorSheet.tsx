@@ -16,6 +16,7 @@ import {
 import type { CharacterCard, ChatMemory, ChatSession } from "../lib/schema";
 import {
   DEFAULT_SAMPLERS,
+  parseLiveMindState,
   WRITING_STYLE_LABELS,
   WRITING_STYLE_PROMPTS,
   type WritingStyle,
@@ -225,6 +226,10 @@ export function InspectorSheet({
       void app.updateSamplers(DEFAULT_SAMPLERS).catch((e) => Alert.alert("Could not save", String(e)));
     }
   };
+
+  const liveMind = useMemo(() => parseLiveMindState(chat.liveState), [chat.liveState]);
+  const liveMindCount =
+    liveMind.charKnows.length + liveMind.unknownToChar.length + liveMind.characters.length;
 
   const usageRatio = breakdown ? breakdown.totalTokens / Math.max(1, breakdown.contextLimit) : 0;
   const usagePct = Math.min(100, Math.round(usageRatio * 100));
@@ -469,6 +474,56 @@ export function InspectorSheet({
                       Older messages compacted into summary; recent messages stay in live context. Clear summary to restore all.
                     </Text>
                   ) : null}
+                </Card>
+              </View>
+
+              {/* LiveMind readout (web: Side chars tab) */}
+              <View style={{ gap: 6 }}>
+                <Text style={{ color: colors.alabaster400, fontSize: 11, fontFamily: typography.sansMedium, textTransform: "uppercase", letterSpacing: 0.4, paddingHorizontal: 4 }}>
+                  LiveMind ({liveMindCount})
+                </Text>
+                <Card style={{ gap: 10 }}>
+                  {liveMindCount === 0 ? (
+                    <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, fontStyle: "italic" }}>
+                      No extracted LiveMind state yet.
+                    </Text>
+                  ) : (
+                    <>
+                      {liveMind.charKnows.length > 0 ? (
+                        <View style={{ gap: 4 }}>
+                          <Text style={{ color: colors.success, fontSize: 11, fontFamily: typography.sansMedium }}>
+                            Only {charName} knows ({liveMind.charKnows.length})
+                          </Text>
+                          {liveMind.charKnows.map((item) => (
+                            <Text key={item} style={{ color: colors.alabaster200, fontSize: 12.5, lineHeight: 18 }}>• {item}</Text>
+                          ))}
+                        </View>
+                      ) : null}
+                      {liveMind.unknownToChar.length > 0 ? (
+                        <View style={{ gap: 4 }}>
+                          <Text style={{ color: colors.warning, fontSize: 11, fontFamily: typography.sansMedium }}>
+                            Unknown to {charName} ({liveMind.unknownToChar.length})
+                          </Text>
+                          {liveMind.unknownToChar.map((item) => (
+                            <Text key={item} style={{ color: colors.alabaster200, fontSize: 12.5, lineHeight: 18 }}>• {item}</Text>
+                          ))}
+                        </View>
+                      ) : null}
+                      {liveMind.characters.length > 0 ? (
+                        <View style={{ gap: 4 }}>
+                          <Text style={{ color: colors.alabaster400, fontSize: 11, fontFamily: typography.sansMedium }}>
+                            Side characters ({liveMind.characters.length})
+                          </Text>
+                          {liveMind.characters.map((npc) => (
+                            <Text key={npc.name} style={{ color: colors.alabaster200, fontSize: 12.5, lineHeight: 18 }}>
+                              {npc.name}{npc.role ? ` · ${npc.role}` : ""}{npc.personality ? ` — ${npc.personality}` : ""}
+                            </Text>
+                          ))}
+                        </View>
+                      ) : null}
+                      <Text style={{ color: colors.muted, fontSize: 11 }}>Extracted on sync; read-only here.</Text>
+                    </>
+                  )}
                 </Card>
               </View>
 

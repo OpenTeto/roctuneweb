@@ -10,6 +10,7 @@ import { buildPromptMessages, DEFAULT_SAMPLERS, normalizeRoleplayAsterisks, type
 import { fetchWithAppwriteAuth, fetchWithAppwriteAuthStream } from "../../lib/appwrite/client";
 import { consumeChatSSE } from "../../lib/llm/sse";
 import { InspectorSheet } from "../../components/InspectorSheet";
+import { buildChatExport, type ChatExportFormat } from "../../lib/export/chatExport";
 import { ChatHeader } from "../../components/ChatHeader";
 import { TextPromptModal } from "../../components/TextPromptModal";
 import { confirmDeleteChat } from "../../components/chat/chatActions";
@@ -340,15 +341,23 @@ export default function ChatScreen() {
     })().catch((e) => { if (mountedRef.current) setError(`Queued retry failed: ${String(e)}`); });
     return () => { cancelled = true; };
   }, [a.online, userUid, chatId, busy]);
-  async function exportChat(format: "txt" | "html") {
+  async function exportChat(format: ChatExportFormat) {
     if (!chat || !character) return;
-    const lines = rows.map((m) => `${m.role === "USER" ? a.activePersona?.name || "User" : character.name}\n${m.swipes[m.activeSwipeIndex] || m.swipes[0] || ""}`).join("\n\n");
-    const safeTitle = chat.title.replace(/[^a-z0-9-]+/gi, "-").slice(0, 60) || "chat";
-    const html = `<!doctype html><meta charset="utf-8"><title>${safeTitle}</title><style>body{font:16px system-ui;max-width:760px;margin:2rem auto;background:${colors.obsidian850};color:${colors.alabaster200}}article{padding:1rem;margin:1rem 0;background:${colors.obsidian750};border-radius:12px;white-space:pre-wrap}</style><h1>${safeTitle}</h1>${rows.map((m) => `<article><b>${m.role === "USER" ? a.activePersona?.name || "User" : character.name}</b><p>${(m.swipes[m.activeSwipeIndex] || m.swipes[0] || "").replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\\\"": "&quot;" }[c] || c))}</p></article>`).join("")}`;
-    const file = new File(Paths.cache, `${safeTitle}.${format}`);
-    await file.write(format === "html" ? html : `${chat.title}\n\n${lines}`);
-    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { dialogTitle: `Export ${chat.title}`, mimeType: format === "html" ? "text/html" : "text/plain" });
-    else Alert.alert("Export ready", file.uri);
+    const result = buildChatExport(format, {
+      chatTitle: chat.title,
+      characterName: character.name,
+      userName: a.activePersona?.name || "User",
+      messages: rows,
+    });
+    if (result.messageCount === 0) { Alert.alert("Export chat", "No messages to export."); return; }
+    try {
+      const file = new File(Paths.cache, result.filename);
+      await file.write(result.content);
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { dialogTitle: `Export ${chat.title}`, mimeType: result.mimeType });
+      else Alert.alert("Export ready", file.uri);
+    } catch (e) {
+      Alert.alert("Export failed", String(e));
+    }
   }
   function confirmDeleteCurrentChat() {
     if (!chat || !a.user || busy) return;
@@ -366,7 +375,7 @@ export default function ChatScreen() {
   // undefined there to avoid double padding.
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
     <View style={{ flex: 1, paddingTop: insets.top + 4 }}>
-      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", undefined, [{ text: "TXT", onPress: () => void exportChat("txt") }, { text: "HTML", onPress: () => void exportChat("html") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
+      <ChatHeader character={character} title={chat.title} tier={a.tierSnapshot} breakdown={contextBreakdown} onBack={() => router.back()} onShowCharacter={() => setCharacterDetail(true)} onRename={() => setRenaming(true)} onDelete={confirmDeleteCurrentChat} onExport={() => Alert.alert("Export chat", `${rows.length} ${rows.length === 1 ? "message" : "messages"}`, [{ text: "Web Transcript (.html)", onPress: () => void exportChat("html") }, { text: "Markdown (.md)", onPress: () => void exportChat("md") }, { text: "Plain Text (.txt)", onPress: () => void exportChat("txt") }, { text: "Cancel", style: "cancel" }])} onInspector={() => setInspector(true)} />
       {error && <ErrorNotice message={error} onRetry={failedTarget ? () => { const target = failedTarget; setFailedTarget(null); void completeLast("regenerate", target); } : failedSend ? () => { const info = failedSend; setFailedSend(null); void completeLast("new", null, info); } : undefined} retryLabel="Tekrar dene" testID="chat-error" />}
       <View style={styles.listWrap}>
         {messagesReady ? <FlatList ref={listRef} data={rows} keyExtractor={messageKeyExtractor} contentContainerStyle={{ padding: 16 }} renderItem={renderMessageItem} ListEmptyComponent={!busy && !stream ? <View style={styles.emptyChat}><Text style={styles.emptyChatTitle}>Begin your scene with {character.name}</Text><Text style={styles.emptyChatDetail}>Send an opening message below, or send a single space (&quot; &quot;) to let {character.name} continue.</Text></View> : undefined} onScroll={handleScroll} scrollEventThrottle={16} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (nearLatestRef.current) listRef.current?.scrollToEnd({ animated: true }); }} /> : <SkeletonRows count={5} />}
