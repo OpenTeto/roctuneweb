@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useApp } from "../state/AppContext";
@@ -369,6 +369,7 @@ export function InspectorSheet({
 
   return (
     <Sheet visible={visible} onClose={onClose}>
+      <KeyboardAvoidingView style={st.kav} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={{ gap: 12, maxHeight: "88%" }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text style={{ color: colors.white, fontFamily: typography.sansBold, fontSize: 20 }}>Inspector</Text>
@@ -869,13 +870,14 @@ export function InspectorSheet({
                               accessibilityRole="button"
                               accessibilityLabel={`Remove ${npc.name}`}
                               hitSlop={6}
-                              onPress={() =>
+                              onPress={() => {
+                                if (isExpanded) setExpandedNpcKey(null);
                                 void updateLiveState({
                                   ...liveMind,
                                   characters: liveMind.characters.filter((c) => c.name !== npc.name),
                                   updatedAt: Date.now(),
-                                })
-                              }
+                                });
+                              }}
                               style={{ paddingHorizontal: 6, paddingVertical: 4 }}
                             >
                               <Text style={{ color: colors.danger, fontSize: 12 }}>Remove</Text>
@@ -1143,6 +1145,9 @@ export function InspectorSheet({
           ) : null}
         </ScrollView>
       </View>
+      </KeyboardAvoidingView>
     </Sheet>
   );
 }
+
+const st = StyleSheet.create({ kav: { justifyContent: "flex-end" } });
