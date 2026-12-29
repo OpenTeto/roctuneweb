@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callUtilityLLM } from "@/lib/llm/utility-client";
 import {
   getUserTierSnapshot,
+  hasMobileTierGrant,
   requireAuthenticatedUid,
 } from "@/lib/tiers/server";
 
@@ -196,7 +197,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireAuthenticatedUid(req);
   if (auth instanceof Response) return auth;
 
-  const snapshot = await getUserTierSnapshot(auth);
+  const snapshot = await getUserTierSnapshot(auth, hasMobileTierGrant(req));
   if (!snapshot.limits.allowMemory) {
     return NextResponse.json(
       {

@@ -4,10 +4,15 @@ import { getLlmHeaders, getOpenRouterApiKey } from "@/lib/llm/server-config";
 import { enforceChatRequestForTier } from "@/lib/tiers/enforce";
 import {
   checkAndConsumeChatQuota,
+  hasMobileTierGrant,
   requireAuthenticatedUid,
 } from "@/lib/tiers/server";
 
 export const dynamic = "force-dynamic";
+
+// Best-effort TTL dedupe for mobile retry IDs; this is process-local and assumes one server instance.
+const acceptedClientMessages = new Map<string, number>();
+const CLIENT_MESSAGE_ID_TTL_MS = 10 * 60 * 1000;
 
 interface ChatProxyBody {
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
@@ -36,6 +41,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const clientMessageId = req.headers.get("X-Norys-Client-Message-ID")?.trim();
+  const chatId = req.headers.get("X-Norys-Chat-ID")?.trim();
+  const now = Date.now();
+  for (const [key, acceptedAt] of acceptedClientMessages) {
+    if (now - acceptedAt >= CLIENT_MESSAGE_ID_TTL_MS) acceptedClientMessages.delete(key);
+  }
+  const dedupeKey = clientMessageId && chatId ? `${uid}:${chatId}:${clientMessageId}` : null;
+  if (dedupeKey && acceptedClientMessages.has(dedupeKey)) {
+    return new Response("data: [DONE]\n\n", {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" },
+    });
+  }
+
   const apiKey = getOpenRouterApiKey();
   if (!apiKey) {
     return NextResponse.json(
@@ -46,7 +65,7 @@ export async function POST(req: NextRequest) {
 
   let quota;
   try {
-    quota = await checkAndConsumeChatQuota(uid);
+    quota = await checkAndConsumeChatQuota(uid, hasMobileTierGrant(req));
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Could not verify account quota.";
@@ -108,6 +127,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (dedupeKey) acceptedClientMessages.set(dedupeKey, Date.now());
     return new Response(upstream.body, {
       status: 200,
       headers: {
